@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "inventor-nastran": {
+      "type": "stdio",
+      "command": "py",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/skills/fea-workflow/mcp/server.py"]
+    },
+    "slicer": {
+      "type": "stdio",
+      "command": "py",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-servers/slicer/server.py"]
+    }
+  }
+}

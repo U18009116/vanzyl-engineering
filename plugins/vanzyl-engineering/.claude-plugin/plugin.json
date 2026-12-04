@@ -1,0 +1,9 @@
+{
+  "name": "vanzyl-engineering",
+  "displayName": "Van Zyl Engineering (FEA and CFD)",
+  "description": "Makes Claude do engineering jobs in fixed steps: questions, research, hand calculation, stop for your OK, simple and realistic simulation (CalculiX, Inventor Nastran, EPANET, OpenFOAM, SU2), independent check, options, Word report. Includes an Inventor Nastran MCP server and a headless slicer MCP server.",
+  "author": {
+    "name": "Herman van Zyl"
+  },
+  "keywords": ["fea", "cfd", "calculix", "inventor-nastran", "openfoam", "epanet", "engineering", "3d-printing"]
+}

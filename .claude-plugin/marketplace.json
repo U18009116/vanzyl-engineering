@@ -1,0 +1,14 @@
+{
+  "name": "vanzyl-engineering",
+  "description": "Engineering skills for Claude Code: FEA, CFD and pipe flow, hand calculations first, Word reports",
+  "owner": {
+    "name": "Herman van Zyl"
+  },
+  "plugins": [
+    {
+      "name": "vanzyl-engineering",
+      "source": "./plugins/vanzyl-engineering",
+      "description": "Step-by-step FEA and CFD workflow: questions, research, hand calculation, simulation, independent check, report"
+    }
+  ]
+}

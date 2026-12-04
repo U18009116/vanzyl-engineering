@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+~$*
+.engineering/
+*.frd
+*.inp
+*.nas
+*.FNO
+*.OUT
+*.RSF
+results*/
