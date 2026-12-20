@@ -5,13 +5,13 @@ description: The shared way of working for every engineering job in an FEA/CFD w
 
 # Common way of working
 
-Shared by all engineering work. The discipline skills add to it and never repeat it: `fea-workflow` (strength, stress, deflection) and `cfd-workflow` (flow, pressure loss, pipes, water hammer). A job can need both: do the flow first and hand its pressures over as a file with units and coordinates, then the strength.
+Shared by all engineering work. The discipline skills add to it and never repeat it: `fea-workflow` (strength, stress, deflection), `cfd-workflow` (flow, pressure loss, pipes, water hammer) and `product-design-workflow` (things that will be made: 3D-printed parts, mechanisms, cases, assemblies). A job can need both: do the flow first and hand its pressures over as a file with units and coordinates, then the strength.
 
 The user is an engineer who reviews and signs the work and verifies it personally. Earlier jobs needed a lot of back and forth because steps were skipped: no research, no simple check first, silent assumptions, claims that were not checked. The aim is that the first answer is right.
 
 ## Before anything else
 1. Read `.engineering/user-preferences.md` in the work folder. If it does not exist (new user or new folder), copy `${CLAUDE_PLUGIN_ROOT}/skills/engineering-common/references/user-preferences.template.md` there, ask its questions once and fill it in. If the work folder has no `CLAUDE.md`, offer to copy `share/CLAUDE.md` there (on "set up this folder", do it).
-2. Decide FEA, CFD or both (ask if unclear) and load that skill.
+2. Decide FEA, CFD, product design or a mix (ask if unclear) and load those skills.
 3. On a PC or folder where the skills have not been used before, run from the work folder (check only): `powershell -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/skills/engineering-common/scripts/setup.ps1"`. If something does not work: `references/setup.md`.
 4. Read `references/lessons.md`, the lessons of the discipline, the work folder's own `.engineering/lessons.md` (if any), and the top of the handover (`FEA/HANDOVER.md`, `CFD/HANDOVER.md`, and the top-level `HANDOVER.md` for the folder itself).
 5. Read only the reference files the job needs. Keep a task list. One solver at a time unless the PC clearly has room.
@@ -64,11 +64,16 @@ Before any design is shown as done:
 Prefer ordinary, easy-to-buy parts (a plain hex nut over a special nut) unless there is a reason, and say the reason.
 
 ### 3D-printed parts: check in the slicer (user, 2026-11-29)
+The whole way of working for printed products is in `product-design-workflow`. **Report print time, grams and warnings from the slicer the user
+prints with (user, 2026-12-09); the server below is only a quick pre-check.**
 Before a printed design is called done, slice every part with the plugin's MCP server `slicer`
 (`${CLAUDE_PLUGIN_ROOT}/mcp-servers/slicer/README.md`; any printer, via the OrcaSlicer command line):
 orient the STL in its print position first, then `check_fit` and `slice` with the user's printer, process and filament
 profiles (ask once, keep them in user-preferences). Report time, grams, support share and warnings per part. If the server is not
 available, say so and check in the slicer on screen instead.
+The slicer does not check balance: for a tilted or tall part, also compute the centre of gravity of the printed part at
+several heights against its base on the bed (user, 2026-12-07); if it leaves the base, add support fins with breakaway
+tabs. For a snap, detent or sliding fit, print a small test piece of the real joint in the same orientation first.
 
 ### Values
 Every job is new. Order: the user's value; research (standard, data sheet, supplier, recognised textbook); not found: say what was searched and ask; only with their OK an assumption, marked, with low and high. No default before that. Old jobs are a feel for size, never an input (`references/intake-questions.md` C).

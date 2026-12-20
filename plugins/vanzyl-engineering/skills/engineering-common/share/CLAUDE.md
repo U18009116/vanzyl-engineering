@@ -4,7 +4,7 @@ Always open this top folder in Claude. FEA jobs are in `FEA/`, CFD jobs in `CFD/
 
 At the start of every chat here:
 1. Load the skill `engineering-common` for any engineering, FEA, CFD, calculation, research or report request, however small, and follow it.
-2. Then load `fea-workflow` (strength), `cfd-workflow` (flow, pipes) or both (plugin vanzyl-engineering).
+2. Then load `fea-workflow` (strength), `cfd-workflow` (flow, pipes), `product-design-workflow` (3D prints, mechanisms, cases) or several (plugin vanzyl-engineering).
 3. Read `.engineering/user-preferences.md`. Missing = first use: create it from the template, ask its questions, run `setup.ps1` (check only), show what is missing, run the self-tests.
 4. Read the top of `HANDOVER.md` here and in `FEA/` or `CFD/`.
 5. Before any work: ask which programs the user has and wants to use, then the other questions. Do not assume values: research, and say so when nothing is found.
