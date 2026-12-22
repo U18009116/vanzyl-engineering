@@ -5,5 +5,6 @@
   "author": {
     "name": "Herman van Zyl"
   },
+  "types": "./types/index.d.ts",
   "keywords": ["fea", "cfd", "calculix", "inventor-nastran", "openfoam", "epanet", "engineering", "3d-printing", "product-design"]
 }

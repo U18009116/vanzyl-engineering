@@ -76,6 +76,15 @@ The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes o
 - A gate stays open while a CRITICAL or MAJOR finding is open. Keep `review_log.md` in the job folder: stage, finding, severity, what was done.
 - Tell the user in one or two lines what the reviewer found, also when it found mistakes. If the agent type is not available, start a general agent with the text of `agents/engineering-reviewer.md`.
 
+### Live progress page on the right (user, 2026-12-22)
+The user always wants to see, on the right-hand side: how many agents and calculations are busy and how far each one is, how far the whole job is, and what the reviewer noticed and what was corrected. It must look nice.
+- It is a panel of this plugin beside the chat ("Job progress"; `/progress` opens it again). It reads the job's records every 5 seconds. At the start of every job, from the work folder: `python <this skill>/scripts/progress/progress.py <job folder> init "<title>"`; to go back to an older job: `... <job folder> show`; at close out: `... <job folder> hide`. All commands are at the top of the script.
+- Ask the user once whether they see it. If the app shows no panel, say so and use `serve` (a local web page) instead; the desktop app's Browser pane refused local pages on 2026-12-22.
+- Keep it true. In the same step as the event itself: `stage` when a stage starts or ends, `worker` when an agent or solver starts or stops, `find` for every reviewer finding and again when it is corrected, `say` for what is happening now, `ask` when the user must do something.
+- Progress is counted, never guessed: `--count` for solver files; for an agent `--total` and `--file`, and tell the agent to write a line "3/8 what it is doing" to `<job folder>/progress/<name>.txt` after each part (the one file it may write there). Without a count the page shows only the time busy.
+- Keep it calm (user, 2026-12-22: the first version was "cluttered", "very messy"): worker names of a few words, `say` one or two short sentences, one view at a time, no frame round every item.
+- Findings in plain words: what was noticed, what was corrected. "Corrected" only after the change was made, "closed" only after the reviewer checked it again.
+
 ### Research every part before modelling (user, 2026-11-26)
 Also for design and CAD jobs (3D prints, cases, brackets), not only FEA and CFD. Before drawing a part, research it properly so the first version needs few revisions:
 - every bought item (bolts, nuts, inserts, hinges, handles): standard, sizes, and what is sold in South Africa, with supplier and source;

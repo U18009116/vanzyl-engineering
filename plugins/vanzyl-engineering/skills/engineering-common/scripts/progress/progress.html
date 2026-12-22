@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Job progress</title>
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#14252f;--mut:#566a75;--line:#d5dee3;--go:#0b7285;--gobg:#dff1f4;--ok:#2b7a4b;--warn:#a34f00;--warnbg:#fdf0dd;--bad:#b3261e;--track:#dbe4e8}
+@media(prefers-color-scheme:dark){:root{--bg:#10191e;--card:#18242b;--ink:#e6eef1;--mut:#9db0b9;--line:#2a3a43;--go:#5cc3d6;--gobg:#143640;--ok:#79c998;--warn:#f0b36a;--warnbg:#3a2a14;--bad:#ff9a91;--track:#2a3a43}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding:20px 16px 40px}
+main{max-width:860px;margin:auto}h1,h2,.num{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif}
+h1{font-size:25px;line-height:1.15;margin:0 0 4px;font-weight:600;text-wrap:balance}h2{font-size:17px;margin:28px 0 10px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+h2 span{font:13px "Segoe UI",sans-serif;color:var(--mut)}p{margin:0}.mut{color:var(--mut);font-size:13px}
+.now{margin-top:14px;font-size:16px;max-width:62ch}.ask{margin-top:12px;padding:11px 14px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-weight:600}
+.rail{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin:18px 0 8px}.rail i{height:12px;border-radius:3px;background:var(--track)}.rail .done{background:var(--ok)}.rail .busy{background:var(--go)}.rail .wait{background:var(--warn)}
+ol{list-style:none;margin:0;padding:0}.card,.st{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.st li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;padding:9px 14px;border-top:1px solid var(--line);align-items:baseline}.st li:first-child{border:0}.st .num{color:var(--mut)}
+.st li.open{color:var(--mut)}.st li.busy{background:var(--gobg)}.st small{display:block;color:var(--mut);font-size:13px}
+.tag{font-size:13px;font-weight:600;white-space:nowrap}.t-done,.t-fixed,.t-closed{color:var(--ok)}.t-busy{color:var(--go)}.t-wait{color:var(--warn)}.t-open{color:var(--mut);font-weight:400}.t-stopped,.t-openf{color:var(--bad)}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}.card{padding:13px 14px}.card header{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.card b{font-weight:600}
+.bar{height:8px;border-radius:4px;background:var(--track);margin:10px 0 5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--go);border-radius:4px;transition:width .6s}.done .bar i{background:var(--ok)}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.f{margin-bottom:8px}.f dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.f dt{color:var(--mut);font-size:13px;padding-top:1px}.f dd{margin:0;overflow-wrap:anywhere}
+.CRITICAL{color:var(--bad)}.MAJOR{color:var(--warn)}.MINOR{color:var(--mut)}details summary{cursor:pointer;padding:8px 2px;color:var(--go);font-weight:600}details summary:focus-visible{outline:2px solid var(--go)}
+#off{display:none;color:var(--bad);font-weight:600}@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style></head><body><main id="m"><p class="mut">Loading progress</p></main>
+<script>
+const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},W={done:'Done',busy:'Busy',wait:'Waiting for you',open:'Not started',stopped:'Stopped',fixed:'Corrected',closed:'Closed'};
+const dur=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0;return h?h+' h '+m+' min':m?m+' min':s+' s'};let last='',old=false;
+function worker(w,now){const c=E('div','card '+w.state),h=E('header');h.append(E('b',0,w.name),E('span','tag t-'+w.state,W[w.state]||w.state));c.append(h);if(w.task)c.append(E('p','mut',w.task));
+ const has=w.total&&w.done!=null;if(has){const b=E('div','bar'),i=E('i');i.style.width=100*w.done/w.total+'%';b.append(i);c.append(b);if(w.step)c.append(E('p',0,w.step))}
+ const r=E('div','row');r.style.marginTop=has?0:'8px';r.append(E('span',0,has?w.done+' of '+w.total:(w.kind=='solver'?'Calculation':'Agent')),E('span',0,w.start?(w.end?'took ':'busy for ')+dur((w.end||now)-w.start):''));if(w.state!='open')c.append(r);return c}
+function finding(f){const c=E('div','card f'),h=E('header');h.append(E('b',f.sev,{CRITICAL:'Critical',MAJOR:'Serious',MINOR:'Minor'}[f.sev]||f.sev),E('span','tag t-'+(f.state=='open'?'openf':f.state),f.state=='open'?'Still open':W[f.state]));c.append(h);
+ const d=E('dl');d.append(E('dt',0,'Noticed'),E('dd',0,f.what));if(f.fix)d.append(E('dt',0,f.state=='open'?'Plan':'Corrected'),E('dd',0,f.fix));c.append(d);return c}
+function draw(d){const m=document.getElementById('m'),op=[...m.querySelectorAll('details')].map(x=>x.open),y=scrollY,n=document.createDocumentFragment(),add=(...e)=>n.append(...e);
+ add(E('h1',0,d.title));const nd=d.stages.filter(s=>s.state=='done').length;add(E('p','mut',nd+' of '+d.stages.length+' stages done. Updated '+new Date(d.updated*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));
+ const off=E('p',0,'Not connected: this page is no longer live.');off.id='off';add(off);if(d.say)add(E('p','now',d.say));if(d.ask)add(E('p','ask','Waiting for you: '+d.ask));
+ const r=E('div','rail');r.setAttribute('aria-hidden','true');d.stages.forEach(s=>r.append(E('i',s.state)));add(r);
+ const sec=(t,x)=>{const h=E('h2',0,t);h.append(E('span',0,x));add(h)},ord={busy:0,wait:1,open:2,stopped:3,done:4};
+ const b=d.workers.filter(w=>w.state=='busy'),a=b.filter(w=>w.kind!='solver').length,s=b.length-a,q=(k,t)=>k+' '+t+(k==1?'':'s');sec('At work',q(a,'agent')+' and '+q(s,'calculation')+' busy');
+ const g=E('div','grid'),dn=d.workers.filter(w=>w.state!='busy');b.forEach(w=>g.append(worker(w,d.now_time)));add(b.length?g:E('p','mut','Nothing is running in the background.'));
+ let di=0;const more=(t,els)=>{const x=E('details');x.open=!!op[di++];x.append(E('summary',0,t));x.append(...els);add(x)};
+ if(dn.length){const g2=E('div','grid');dn.sort((p,q)=>ord[p.state]-ord[q.state]).forEach(w=>g2.append(worker(w,d.now_time)));more('Finished or not started ('+dn.length+')',[g2])}
+ const v=[...d.review].reverse(),o=v.filter(f=>f.state=='open'),k=v.filter(f=>f.state!='open');sec('Reviewer',v.length?v.length+' noticed, '+k.length+' corrected or closed':'No findings yet');o.forEach(f=>add(finding(f)));k.slice(0,3).forEach(f=>add(finding(f)));if(k.length>3)more('Earlier findings ('+(k.length-3)+')',k.slice(3).map(finding));
+ sec('Stages','');const l=E('ol','st');d.stages.forEach((s,i)=>{const e=E('li',s.state),t=E('div',0,s.name);if(s.note)t.append(E('small',0,s.note));e.append(E('span','num',i),t,E('span','tag t-'+s.state,W[s.state]));l.append(e)});add(l);m.replaceChildren(n);scrollTo(0,y)}
+async function tick(){try{const d=await(await fetch('/data',{cache:'no-store'})).json();draw(d)}catch(e){const o=document.getElementById('off');if(o)o.style.display='block'}setTimeout(tick,4000)}tick();
+</script></body></html>

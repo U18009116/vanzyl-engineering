@@ -114,3 +114,7 @@ Only what holds for FEA and CFD alike. A lesson about one of them goes in that s
 - [common] 2026-12-22 The stage result was shown before the independent review was done, and a wrong number had to be withdrawn -> review first, then show.
 - [common] 2026-12-22 Hand marks on drawings: zoom every page, list every mark, also unlabelled ones, and confirm by popup what exists and what is proposed; show it as a table (existing / proposed), not in a sentence (user).
 - [common] 2026-12-22 The reviewer was started once, for the numbers only; nobody checked that the plugin itself was followed, so skipped intake questions went unnoticed until the user saw it (user) -> process audit after intake and at every gate.
+- [common] 2026-12-22 The user could not see what the agents, solvers and reviewer were doing (user) -> live progress page on the right for every job, see SKILL.md.
+- [common] 2026-12-22 A command time limit stopped a solver after 13 of 93 cases and it looked like a solver fault -> time one case first, then run long sets in the background without a limit, and compare the number of finished cases with the number asked.
+- [common] 2026-12-22 The first progress panel showed everything at once, a frame round each item and the same fact twice; the user called it messy -> one view at a time behind buttons, one bar style, details behind "Show", frame only for what the user must do.
+- [common] 2026-12-22 A panel was announced as open while another tab hid it -> check the app's layout before saying the user can see something, and close test tabs first.
