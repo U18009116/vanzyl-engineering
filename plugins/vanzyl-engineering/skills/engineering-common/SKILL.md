@@ -37,7 +37,7 @@ In order. Each ends with a gate; do not go on with an open gate unless the user 
 | Stage | What | Gate |
 |---|---|---|
 | 0 Programs | Ask what they have and want, work out what is still needed, help to download, install, use (`references/intake-questions.md` A + the discipline's list) | has / wants / still needed agreed; programs tested |
-| 1 Intake | Ask everything first, including a specific textbook. Read dimensions from the model, report every difference, convert to mm, N, MPa (CFD: SI) | table "received / researched (source) / not found / assumed with the user's OK" |
+| 1 Intake | Ask everything first by popup, including a specific textbook; `intake.md` complete. Read dimensions from the model, report every difference, convert to mm, N, MPa (CFD: SI) | table "received / researched (source) / not found / assumed with the user's OK" |
 | 2 Research | How the real thing works and is loaded, standards, data sheets, textbook, limits. Tell the user which sources are needed; **they confirm and upload**. URL and date per fact; mark what was not read | every condition and limit has a reason and source someone could check |
 | 3 Hand calculation | Simplest textbook model that brackets the answer: formula, numbers, result. **STOP:** show assumptions, conditions, limits, calculations; ask for a report or not and the program questions | expected results written down; the user's go-ahead. Then run the rest without stopping |
 | 4 Simple simulation | The case the hand calculation can verify | agrees within about 5 %, or explained; balance checked |
@@ -49,6 +49,8 @@ In order. Each ends with a gate; do not go on with an open gate unless the user 
 | 10 Close out | below | |
 
 ### Popup questions, step by step (user, 2026-12-22)
+**HARD RULE: every message that asks the user something asks it as a popup. Never a question in ordinary text, not even a short one or a go-ahead.**
+**HARD RULE: the intake list is never skipped or shortened silently.** At the start of every job copy the checklist of `references/intake-questions.md` (section D) to `intake.md` in the job folder and fill in every line: answered / found in file (source) / researched (source) / asked, not answered. No hand calculation or simulation before no line is empty. The reviewer checks `intake.md` first.
 Every open point is asked with the popup question tool (`AskUserQuestion`), never only as a list at the end of a message.
 - At every gate (stages 0, 1, 2, 3, 7 and 9) and whenever a value, scope or method is unclear. First read what the files can answer.
 - One topic per popup, the most deciding one first. Use each answer before asking the next; put questions together only when they do not depend on each other.
@@ -66,7 +68,8 @@ The user asked for this as a standing rule, so no separate permission is needed 
 
 ### Standing reviewer (user, 2026-12-22)
 The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes on, independent of whoever did it.
-- Start it at the end of stages 2, 3, 4, 5, 6, 7 and 9, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
+- **It checks two things: that this plugin was followed (process audit) and that the work is right (technical check).** The first process audit is right after intake, before any calculation; then one at every gate. Not starting it is itself a broken rule.
+- Start it at the end of stages 1, 2, 3, 4, 5, 6, 7 and 9, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
 - Keep the same reviewer for the whole job (continue it with `SendMessage`), so it remembers its open findings. Start a fresh one for the final report.
 - It only reports. The main session fixes, or explains with evidence why not, and has the fix checked again.
 - A gate stays open while a CRITICAL or MAJOR finding is open. Keep `review_log.md` in the job folder: stage, finding, severity, what was done.

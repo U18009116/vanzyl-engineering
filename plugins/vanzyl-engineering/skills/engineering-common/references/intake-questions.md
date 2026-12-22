@@ -30,3 +30,21 @@ Then write down: has / wants / still needed. For each thing needed: name, what i
 - Ask for the book when a formula cannot be checked in a source you can open. Name the book, edition and chapter you need; a photo of the page is enough.
 - Use only a copy the user has or that the publisher offers freely. Never fetch pirated copies.
 - Cite title, edition, page or table, and say if it was read or only remembered. A remembered formula is marked "from memory, not checked" until it is checked another way (units, limiting case, simple FEA).
+
+## D. Checklist: copy to `intake.md` in the job folder, no empty line allowed
+| # | Topic | Answer | Source and date |
+|---|---|---|---|
+| 1 | Programs: have, want, second check, who runs them |  |  |
+| 2 | Purpose, what must not fail, who reads the result |  |  |
+| 3 | Drawings, model, photos; measured or from a drawing |  |  |
+| 4 | Existing parts and proposed parts: positions confirmed by the user |  |  |
+| 5 | Loads: value, direction, datum, factor already in or not |  |  |
+| 6 | Supports, gaps, contacts, bolts |  |  |
+| 7 | Material, grade, certificate, corrosion |  |  |
+| 8 | Standard and limit |  |  |
+| 9 | **Textbooks: which ones, name them with chapter and reason; will the user upload them** |  |  |
+| 10 | What may be changed (weld, bolt, replace) and who must approve |  |  |
+| 11 | Site and workshop limits, time, budget |  |  |
+| 12 | Options to compare |  |  |
+| 13 | Report: type, template, language, names, document number |  |  |
+| 14 | The discipline's own questions (`references/questions.md` B) |  |  |
