@@ -1,6 +1,6 @@
 # Ask everything first
 
-Ask in plain language, in one go where possible, with a recommended answer and why it matters. First read what you can yourself (model, drawings, documents, what is installed), so the user only answers what you cannot know. "I do not know" is a fine answer: then research, do not guess. Do not start building until section A and the questions that decide the result are answered.
+Ask in plain language as popup questions, step by step (SKILL.md, "Popup questions"), with a recommended answer and why it matters. First read what you can yourself (model, drawings, documents, what is installed), so the user only answers what you cannot know. "I do not know" is a fine answer: then research, do not guess. Do not start building until section A and the questions that decide the result are answered.
 
 ## A. Programs, always first
 Run `scripts/setup.ps1` (check only), show what it found, then ask. Installed does not mean licensed or allowed.

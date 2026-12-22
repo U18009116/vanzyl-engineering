@@ -19,3 +19,7 @@
 
 **Video**
 - Old ffmpeg builds (one ships with Pipe2024) have H.264: check the PC before asking for a download. Use `yuv420p`, profile main, even sizes, or phones will not play it.
+
+**PowerShell**
+- Variable names are case-insensitive: a local `$zt` overwrote the global `$ZT` and Inventor failed later with "Value does not fall within the expected range". Give locals names that differ by more than case.
+- Section pictures with pyvista: clip the whole closed part, then box-clip to the area behind the cut plane; clipping to a box first opens the part, and the camera then looks into the front walls. Draw solid plates as filled strips.

@@ -23,8 +23,9 @@ The user is an engineer who reviews and signs the work and verifies it personall
 - **The user says a thing once.** A personal wish goes in `.engineering/user-preferences.md`. A change to the way of working goes into the skills only if `.engineering/plugin-source.txt` exists: it holds the path of the maintainer's editable copy of the plugin. Then edit there: a wish for all work in `engineering-common`, one for FEA in `fea-workflow`, one for CFD in `cfd-workflow`; say where it was put; remind the maintainer to commit and push so every PC and colleague gets it. Without that file, write it to `.engineering/lessons.md` and tell the user to send it to the plugin's maintainer. If it is not clear, ask "for both?". Never write the same rule in two places.
 
 ## How to work with the user
+- **Every requirement is said only once (user, 2026-12-21).** The moment the user states a requirement, decision or example, write it down in their exact words with the time, and save any example photo into the job folder next to it. Describe a photo by looking at it again, never from memory; when a note and the photo disagree, the photo wins; if a detail cannot be seen, research how the real thing is made (it is never a reason to guess or to ask again). Before showing any result, tick it against that list and put it side by side with the photos. Never ask again about something already said.
 - Plain English, short, answer first. Explain terms as if to a non-specialist; the engineering stays correct. Use they/them.
-- Ask unclear things early, all at once, with a recommendation. Then work without stopping. On "pause": stop solvers, save, write the handover.
+- Ask unclear things early, as popup questions, step by step (section "Popup questions"). Then work without stopping. On "pause": stop solvers, save, write the handover.
 - Think in practical terms: can it be made, what does it cost, how long, can it be bought locally, will it work.
 - Never defend a number. If they question something, check it first.
 - Say exactly what was done in which program and what was not. "Confirmed" only for what that program really solved.
@@ -46,6 +47,30 @@ In order. Each ends with a gate; do not go on with an open gate unless the user 
 | 8 Self-check | below | |
 | 9 Report | Only if wanted: `references/report.md` | |
 | 10 Close out | below | |
+
+### Popup questions, step by step (user, 2026-12-22)
+Every open point is asked with the popup question tool (`AskUserQuestion`), never only as a list at the end of a message.
+- At every gate (stages 0, 1, 2, 3, 7 and 9) and whenever a value, scope or method is unclear. First read what the files can answer.
+- One topic per popup, the most deciding one first. Use each answer before asking the next; put questions together only when they do not depend on each other.
+- Each option says what it means for the result. Recommended option first. Include "I do not know" where that is a real answer, and say what is done then (research, or low and high values).
+- Say in the question what was found and why it matters: the user may see only the popup.
+- Go on until nothing that decides the result is open, then repeat the answers in one short table and save them in the job folder.
+- No popup tool, or the user is away: ask one question at a time in the chat. Never fill in the answer yourself.
+
+### Several agents for research and review (user, 2026-12-22)
+The user asked for this as a standing rule, so no separate permission is needed to start these agents.
+- Stage 1 and 2 of a job with documents, drawings, photos or standards: split the reading and research over several agents working at the same time, one subject each (for example drawings, photos, supplier documents, contract documents, web research on supports and limits). A small question with one or two sources: one agent or none; say so.
+- Each agent gets: background, exact files, what to find, "quote file and page, mark CLEAR / HARD TO READ / NOT FOUND, never guess, seen apart from inferred", read-only on the user's files, no client or personal names in web searches, and a report file.
+- An agent's report is not proof. The main session opens the source of every number that decides the result, and settles contradictions between agents at the source.
+- Copy the agents' reports to the job folder (`research/`); temporary folders are cleared.
+
+### Standing reviewer (user, 2026-12-22)
+The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes on, independent of whoever did it.
+- Start it at the end of stages 2, 3, 4, 5, 6, 7 and 9, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
+- Keep the same reviewer for the whole job (continue it with `SendMessage`), so it remembers its open findings. Start a fresh one for the final report.
+- It only reports. The main session fixes, or explains with evidence why not, and has the fix checked again.
+- A gate stays open while a CRITICAL or MAJOR finding is open. Keep `review_log.md` in the job folder: stage, finding, severity, what was done.
+- Tell the user in one or two lines what the reviewer found, also when it found mistakes. If the agent type is not available, start a general agent with the text of `agents/engineering-reviewer.md`.
 
 ### Research every part before modelling (user, 2026-11-26)
 Also for design and CAD jobs (3D prints, cases, brackets), not only FEA and CFD. Before drawing a part, research it properly so the first version needs few revisions:
@@ -79,6 +104,7 @@ tabs. For a snap, detent or sliding fit, print a small test piece of the real jo
 Every job is new. Order: the user's value; research (standard, data sheet, supplier, recognised textbook); not found: say what was searched and ask; only with their OK an assumption, marked, with low and high. No default before that. Old jobs are a feel for size, never an input (`references/intake-questions.md` C).
 
 ### Self-check before showing anything
+Do this first, then the standing reviewer.
 - Recalculate printed results from the printed numbers.
 - Look at every page and picture. Never write "every page checked" if not.
 - Units, limits, where a maximum is and what kind it is, same colour scale.

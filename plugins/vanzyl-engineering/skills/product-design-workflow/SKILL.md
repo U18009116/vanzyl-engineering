@@ -29,7 +29,7 @@ If a mechanism fails later, come back here. Do not polish the failed idea.
 
 **4 Decide how it prints, before detail.** For every part: which face is down, supports needed, layer direction against the load, bed fit with margin, balance (centre of gravity over the base at every height). Looks and printing together: a nice part that cannot be printed is not a concept.
 
-**5 Detail design in CAD.** Geometry by script, shared sizes in one json. Generous gaps, lead-ins, an adjustable or size-graded part where the fit matters. Parts already printed are frozen: copy them, never edit. Fillets last, logo after the fillets; look at a picture after automatic rounding. Letters and logo as separate pieces with pins, so colours and reprints are easy.
+**5 Detail design in CAD.** Bought parts (locks, hinges, struts, fasteners): first look for the maker's or a supplier's CAD model on the internet (maker's site, TraceParts, GrabCAD, Content Center) and use it, edited to the exact size of the part the user will buy; draw one yourself only when none is found, and say so (user, 2026-12-21). Downloads need the user's OK (name, source, size). Geometry by script, shared sizes in one json. Generous gaps, lead-ins, an adjustable or size-graded part where the fit matters. Parts already printed are frozen: copy them, never edit. Fillets last, logo after the fillets; look at a picture after automatic rounding. Letters and logo as separate pieces with pins, so colours and reprints are easy.
 
 **6 Prove it.** Run and report each one; "not checked" is an answer, "should be fine" is not:
 - every part against every other, hardware included, closed

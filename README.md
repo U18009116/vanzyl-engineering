@@ -13,6 +13,7 @@ It does not replace an engineer. Check the results yourself before anyone relies
 | Skill `fea-workflow` | Strength work: supports and loads, real steel sections, CalculiX (free), Inventor Nastran, Inventor Stress Analysis |
 | Skill `product-design-workflow` | Things that get made: 3D-printed cases, latches, mechanisms. Animated concepts first, parts from local shops, assembly proof, test print, print files, assembly video |
 | Skill `cfd-workflow` | Flow work: pressure loss, pipe networks, pumps, water hammer, EPANET, OpenFOAM (blueCFD-Core), SU2, ParaView |
+| Agent `engineering-reviewer` | Independent checker: at the end of each stage it goes back to the sources, recalculates and reports mistakes; it changes nothing |
 | MCP server `inventor-nastran` | Drives Autodesk Inventor Nastran (needs your own licence; tested with 2027) |
 | MCP server `slicer` | Slices STL files for any 3D printer through OrcaSlicer's command line, without opening a window |
 
