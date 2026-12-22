@@ -68,8 +68,9 @@ The user asked for this as a standing rule, so no separate permission is needed 
 
 ### Standing reviewer (user, 2026-12-22)
 The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes on, independent of whoever did it.
-- **It checks two things: that this plugin was followed (process audit) and that the work is right (technical check).** The first process audit is right after intake, before any calculation; then one at every gate. Not starting it is itself a broken rule.
-- Start it at the end of stages 1, 2, 3, 4, 5, 6, 7 and 9, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
+- **HARD RULE: the agent is there throughout the entire job, from the first question to close out, to make sure everything is followed and in order (user, 2026-12-22).** Start it at the start of the job, before the first intake popup, and have it check the question list. Then call it at every gate, after every change of plan or new user answer that affects the work, and before anything is shown, sent or closed out. It works when it is called, so calling it is the main session's duty: put "reviewer check" as a step in the task list after every stage. No stage is done without its line in `review_log.md`.
+- **It checks two things: that this plugin was followed (process audit) and that the work is right (technical check).** The first full process audit is right after intake, before any calculation; then one at every gate. Not starting it is itself a broken rule.
+- Call it at the end of every stage, 0 to 10, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
 - Keep the same reviewer for the whole job (continue it with `SendMessage`), so it remembers its open findings. Start a fresh one for the final report.
 - It only reports. The main session fixes, or explains with evidence why not, and has the fix checked again.
 - A gate stays open while a CRITICAL or MAJOR finding is open. Keep `review_log.md` in the job folder: stage, finding, severity, what was done.
