@@ -17,11 +17,11 @@ First load `engineering-common` and follow its stages and gates. This skill says
 
 **4 Simple FEA.** Plain part, simple support, one load. Reactions equal applied loads. New physics: a benchmark with a known answer (`examples/benchmark_curved_beam.py`).
 
-**5 Realistic FEA (CalculiX, scripted).** Washers, preloaded bolts, gasket that only pushes, pressure under an opened gasket, contact or weld bond. Force balance within 0.5 %.
+**5 Realistic FEA (CalculiX, scripted).** Washers, preloaded bolts, gasket that only pushes, pressure under an opened gasket, contact or weld bond. Force balance within 0.5 %. **Anything that moves (gate, lid, lift): the first moment of movement is its own load case**, with the supports that let go taken away. An unknown fit (gap, squeeze, wedge tightness): low and high, and report the range.
 
 **6 Independent run in Inventor Nastran, or the program agreed at stage 0.** From the STEP file, loads applied there, screenshots. An independent model, not the CalculiX mesh re-solved. Bolts and contacts are not in its API: the normal way is the simple case in Inventor Nastran and the realistic case in CalculiX, stated clearly. Ask the user first; alternatives are an edited Nastran deck, or the user adding bolts and contacts in the window.
 
-**7 Options.** Straight cuts, no crossings, stock sizes, few parts, little weld. Judge the part that must survive first. Report a local stress concentration but judge the stress away from it; if it touches the critical part, run steel that yields or a limit load. Compare stress, deflection, bolts, gasket, mass, cuts, weld length, availability.
+**7 Options.** Straight cuts, no crossings, stock sizes, few parts, little weld. Judge the part that must survive first. Report a local stress concentration but judge the stress away from it; if it touches the critical part, run steel that yields or a limit load. Plot the plate stress of every layout, also between the end of a stiffener and its support. Compare every layout on the same assumptions and show every unknown state for each. A layout that depends on an unmeasured part is "preferred, once that part is proven", with a named fallback. A fast method is checked by a direct run on the new layouts too. Compare stress, deflection, bolts (with prying), gasket, mass, cuts, weld length, availability.
 
 **8 Self-check, also:** surface, nodal average or element corner: say which. Is a peak real? Refine or move away. Never call a peak "only a corner" without a check.
 

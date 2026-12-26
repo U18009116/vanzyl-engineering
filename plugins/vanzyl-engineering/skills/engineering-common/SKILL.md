@@ -69,6 +69,7 @@ The user asked for this as a standing rule, so no separate permission is needed 
 ### Standing reviewer (user, 2026-12-22)
 The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes on, independent of whoever did it.
 - **HARD RULE: the agent is there throughout the entire job, from the first question to close out, to make sure everything is followed and in order (user, 2026-12-22).** Start it at the start of the job, before the first intake popup, and have it check the question list. Then call it at every gate, after every change of plan or new user answer that affects the work, and before anything is shown, sent or closed out. It works when it is called, so calling it is the main session's duty: put "reviewer check" as a step in the task list after every stage. No stage is done without its line in `review_log.md`.
+- **Every request of three steps or more, not only calculations (user, 2026-12-26):** a list, a report change, a plugin change too. Start it with the first step, in parallel with the work. The plugin repeats this rule with every message and holds the first attempt to finish without a reviewer (three steps, or 15 actions without a step list). That is a safety net: it cannot see everything, so do not wait for it. A user who does not want the hold puts `reviewer hold: off` in `.engineering/user-preferences.md`.
 - **It checks two things: that this plugin was followed (process audit) and that the work is right (technical check).** The first full process audit is right after intake, before any calculation; then one at every gate. Not starting it is itself a broken rule.
 - Call it at the end of every stage, 0 to 10, before the result is shown to the user. Give it the job folder, the stage, the source files and the claims to check, not the answer you hope for.
 - Keep the same reviewer for the whole job (continue it with `SendMessage`), so it remembers its open findings. Start a fresh one for the final report.
@@ -76,14 +77,14 @@ The agent `vanzyl-engineering:engineering-reviewer` checks the work as it goes o
 - A gate stays open while a CRITICAL or MAJOR finding is open. Keep `review_log.md` in the job folder: stage, finding, severity, what was done.
 - Tell the user in one or two lines what the reviewer found, also when it found mistakes. If the agent type is not available, start a general agent with the text of `agents/engineering-reviewer.md`.
 
-### Live progress page on the right (user, 2026-12-22)
-The user always wants to see, on the right-hand side: how many agents and calculations are busy and how far each one is, how far the whole job is, and what the reviewer noticed and what was corrected. It must look nice.
-- It is a panel of this plugin beside the chat ("Job progress"; `/progress` opens it again). It reads the job's records every 5 seconds. At the start of every job, from the work folder: `python <this skill>/scripts/progress/progress.py <job folder> init "<title>"`; to go back to an older job: `... <job folder> show`; at close out: `... <job folder> hide`. All commands are at the top of the script.
-- Ask the user once whether they see it. If the app shows no panel, say so and use `serve` (a local web page) instead; the desktop app's Browser pane refused local pages on 2026-12-22.
-- Keep it true. In the same step as the event itself: `stage` when a stage starts or ends, `worker` when an agent or solver starts or stops, `find` for every reviewer finding and again when it is corrected, `say` for what is happening now, `ask` when the user must do something.
-- Progress is counted, never guessed: `--count` for solver files; for an agent `--total` and `--file`, and tell the agent to write a line "3/8 what it is doing" to `<job folder>/progress/<name>.txt` after each part (the one file it may write there). Without a count the page shows only the time busy.
-- Keep it calm (user, 2026-12-22: the first version was "cluttered", "very messy"): worker names of a few words, `say` one or two short sentences, one view at a time, no frame round every item.
-- Findings in plain words: what was noticed, what was corrected. "Corrected" only after the change was made, "closed" only after the reviewer checked it again.
+### Live progress panel on the right (user, 2026-12-22 and 2026-12-26)
+The user always wants to see, without asking for it, in new and in existing sessions: what is being done now, how far it is, which agents and calculations are busy, what the reviewer noticed and corrected, and a history of earlier work. It must look nice.
+- The plugin's panel "Job progress" opens by itself in every folder with `.engineering`, and in any chat that uses this plugin. `/progress` opens it again. It reads the chat itself every few seconds; steps, agents and history need no command. **The step list (`update_plan` in the desktop app, the task list in the terminal) is what it shows. Give every request a step list and keep it true at every step**; plain names, one step in progress.
+- Views: Now (steps, agents, calculations), Reviewer, Job (the eleven stages), History (earlier requests of this folder with their steps).
+- What the chat does not show is recorded with `<this skill>/scripts/progress/progress.py` in the same step as the event itself. The eleven stages of a job do need it, from the work folder: `<job folder> init "<title>"`, then `stage` when a stage starts or ends. For a small request use `.engineering/now` as the folder; it has no stages. `find` for every reviewer finding and again when it is corrected; `worker` with `--count` for solver files, or for an agent with `--total` and `--file` (same name as the agent's description; the agent writes "3/8 what it is doing" to `<job folder>/progress/<name>.txt`); `say`, `ask`. All commands are at the top of the script.
+- Progress is counted, never guessed. Findings in plain words; "corrected" only after the change was made, "closed" only after the reviewer checked it again.
+- A session that was already open gets a new version of the panel only after the app or the session is restarted: say so after every update. If the app shows no panel, say so and use `serve` (a local web page).
+- Keep it calm: worker names of a few words, `say` one or two short sentences.
 
 ### Research every part before modelling (user, 2026-11-26)
 Also for design and CAD jobs (3D prints, cases, brackets), not only FEA and CFD. Before drawing a part, research it properly so the first version needs few revisions:
@@ -130,6 +131,7 @@ Do this first, then the standing reviewer.
 3. Save models worth keeping (`references/housekeeping.md`).
 4. Run `powershell -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/skills/engineering-common/scripts/temp_check.ps1"` from the work folder (read only) and remind the user what temporary files exist, how big, what is safe to delete and what would be lost. Delete only after a clear yes.
 5. Say what the user still has to verify.
+6. If information is missing, make a separate short list to share (user, 2026-12-26): `references/report.md`, "Information still needed".
 
 ## Verification status
 Results of earlier jobs were not verified by a person when this was written (2026-11-25). Do not present them as verified or use them as proof. Give the user an easy way to verify: inputs, formulas, expected values, points to look at. When they find an error, record it and fix every place it was used.

@@ -25,6 +25,16 @@ Before rebuilding, check whether the user edited the Word file (modified time, n
 - Summary table and conclusion with why and why not.
 - Corrections to earlier reports are listed openly; old reports are marked replaced.
 
+## Clean, not messy (user, 2026-12-26: a 28-page report was "very messy", the good work did not show)
+- The first two pages carry the job: question, answer, one picture, one comparison table, what must be decided. A reader who stops there knows the result.
+- Main text about 10 to 12 pages; tables of inputs, every mesh, solver settings and checks go to appendices.
+- One idea per section: one picture, two or three sentences, one small table. Never the same number in three places.
+- No blank page, no page less than half full before a new chapter, no table that runs over a page when it can fit on one. Section breaks of the template that make blank pages are taken out.
+- Show the user the first pages and the outline before the whole report is built.
+
+## Information still needed (a separate document to share)
+Three or four pages: why it is needed in one paragraph, the most urgent items, a numbered sketch of where to measure, tables (No., what, why, blank answer) for site measurements, things to photograph, documents to ask for with exact drawing and sheet numbers, and decisions; a fill-in sheet per item. A safety line. No names or prices. Collect it from ALL job files, not only from the report's own list (the reviewer found several items missing there).
+
 ## Checks before sending
 Update fields, export a PDF, look at every page: headings not alone at the bottom, tables not split, no nearly empty pages where avoidable, logos on the cover, header text, no template text left (search for the old project's name), no "Error! Reference", cross-references right, captions match pictures, figures readable at print size. Then list what was not checked.
 Give the user a link and the folder path. Remind them if a copy elsewhere (Downloads) is old.

@@ -15,7 +15,8 @@ It does not replace an engineer. Check the results yourself before anyone relies
 | Skill `cfd-workflow` | Flow work: pressure loss, pipe networks, pumps, water hammer, EPANET, OpenFOAM (blueCFD-Core), SU2, ParaView |
 | Agent `engineering-reviewer` | Independent checker: at the end of each stage it goes back to the sources, recalculates and reports mistakes; it changes nothing |
 | MCP server `inventor-nastran` | Drives Autodesk Inventor Nastran (needs your own licence; tested with 2027) |
-| Job progress panel | Live panel beside the chat: agents and calculations at work, reviewer findings, stages. Opens by itself when a job is running, or with `/progress` (needs Python) |
+| Job progress panel | Live panel beside the chat: steps of the current request, agents and calculations at work, reviewer findings, job stages and a history of earlier work. Opens by itself in an engineering folder and in chats that use this plugin, or with `/progress` (needs Python). It reads the chats of that folder saved on your own PC (in any other folder only the open chat, once, to see if it uses this plugin) and keeps a small cache with your requests in `.claude/vanzyl-progress`; nothing is sent anywhere |
+| Reviewer check | In those chats the plugin repeats the main rules with every message and holds bigger work (three steps, or 15 actions) once if no reviewer was used. Off: `reviewer hold: off` in `.engineering/user-preferences.md` |
 | MCP server `slicer` | Slices STL files for any 3D printer through OrcaSlicer's command line, without opening a window |
 
 ## What you need

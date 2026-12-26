@@ -1,15 +1,17 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
-import type { Finding, Job, Stage, Tab, View, Worker } from '../types'
+import type { Finding, Job, Live, Request, Stage, Step, Tab, View, Worker } from '../types'
 
 const PANE = 'job-progress'
 const EVERY = 5000
-const none: View = { job: null, error: '' }
-const view = atom({ plugin: 'vanzyl-engineering', key: 'view' } as const, none, { shape: 'view-1' })
+const none: View = { job: null, small: null, request: null, history: [], agents: [], now: 0, error: '' }
+const view = atom({ plugin: 'vanzyl-engineering', key: 'view' } as const, none, { shape: 'view-3' })
 
-const tab = atom({ plugin: 'vanzyl-engineering', key: 'tab' } as const, 'now' as Tab, { shape: 'tab-1' })
+const tab = atom({ plugin: 'vanzyl-engineering', key: 'tab' } as const, 'now' as Tab, { shape: 'tab-2' })
 const more = atom({ plugin: 'vanzyl-engineering', key: 'more' } as const, false, { shape: 'more-1' })
+// The start time of the earlier request that is unfolded in History, 0 for none.
+const picked = atom({ plugin: 'vanzyl-engineering', key: 'picked' } as const, 0, { shape: 'picked-1' })
 
 const SEVERITY: Record<string, string> = { CRITICAL: 'Critical', MAJOR: 'Serious', MINOR: 'Minor' }
 
@@ -21,35 +23,84 @@ const time = (seconds: number) => {
 }
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const day = (seconds: number) => {
+  const d = new Date(seconds * 1000)
+  return `${DAY[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}`
+}
+const clock = (seconds: number) => {
+  const d = new Date(seconds * 1000)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+// Work of this size needs the standing reviewer: three steps, or many actions without a step list.
+const isBig = (r: Request) => r.steps.length >= 3 || r.calls >= 15
+// Python stands under one of these names; after this many failures in a row the panel stops trying.
+const PYTHON = ['python', 'python3', 'py']
+const GIVE_UP = 5
+const REMINDER =
+  'vanzyl-engineering plugin, standing rules for engineering folders: (1) keep the independent reviewer (agent vanzyl-engineering:engineering-reviewer) ' +
+  'busy from the start of every request of three steps or more, small and non-calculation work included, continue the same one with SendMessage, and record its findings with progress.py find; ' +
+  '(2) keep the step list (update_plan) true at every step, the Job progress panel on the right shows it; (3) every question to the user is a popup.'
+
+const snapshot = async ($: EngineInterface) => {
+  const root = await $.session.root()
+  let why = ''
+  for (const python of PYTHON) {
+    const ran = await $.process
+      .run([python, `${$.plugin.root}/skills/engineering-common/scripts/progress/progress.py`, root, 'snapshot', await $.session.id()], { timeoutMs: 60000 })
+      .catch(error => ({ exitCode: 1, stdout: '', stderr: String(error) }))
+    if (ran.exitCode === 0) return JSON.parse(ran.stdout) as { job: Job | null; small: Job | null; request: Request | null; history: Request[]; used: boolean; now: number }
+    // The first real message counts: the other names only fail because they do not exist.
+    if (why === '') why = ran.stderr.trim().split('\n').pop() ?? ''
+  }
+  throw new Error(why === '' ? 'no answer' : why)
+}
+
 export const register: Register = on => {
   let isOpen = false
   let isReading = false
+  let isWanted = false
+  let warned = 0
+  let isIdle = false
+  let failures = 0
 
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'progress', description: 'Show the live progress of the engineering job' })
+    await $.command.register({ name: 'progress', description: 'Show the live progress of the work, the reviewer and the history' })
+    // An engineering folder: the panel opens by itself, in new and in resumed sessions, before anything was asked.
+    isWanted = await $.fs.exists(`${await $.session.root()}/.engineering`).catch(() => false)
+    let isFirst = true
+    let ticks = 0
+    let tries = 0
     const refresh = async () => {
-      if (isReading) return
+      ticks += 1
+      // Nothing is running: look every 20 seconds. Python does not work here: stop.
+      if (isReading || (!isWanted && !isFirst) || (isIdle && ticks % 4 !== 0) || failures >= GIVE_UP) return
       isReading = true
       try {
-        const root = await $.session.root()
-        // No job in this folder: start nothing, this runs in every session.
-        const pointer = await $.fs.read(`${root}/.engineering/progress-job.txt`).catch(() => '')
-        if (pointer.trim() === '') {
-          await update($, view, old => (old.job === null && old.error === '' ? old : none))
-          return
+        // Open it, and try again when the app could not place it yet. Once it was on screen, closing it is the person's choice.
+        if (isWanted && !isOpen && tries < 60) {
+          tries += 1
+          isOpen = (await $.ui.open({ id: PANE, title: 'Job progress' }).catch(() => ({ isPlaced: false }))).isPlaced
         }
-        const ran = await $.process.run(['python', `${$.plugin.root}/skills/engineering-common/scripts/progress/progress.py`, root, 'snapshot'], { timeoutMs: 15000 })
-        if (ran.exitCode !== 0) throw new Error(ran.stderr.trim().split('\n').pop() ?? 'no answer')
-        const found = JSON.parse(ran.stdout) as Partial<Job>
-        const job = found.title === undefined ? null : (found as Job)
-        await update($, view, () => ({ job, error: '' }))
-        if (job !== null && !isOpen) {
-          isOpen = true
-          await $.ui.open({ id: PANE, title: 'Job progress' })
-        }
+        const found = await snapshot($)
+        // Another folder: only a chat that already uses this plugin gets the panel.
+        if (found.used) isWanted = true
+        const agents = (await $.agent.list().catch(() => [])).map((a): Live => ({
+          name: a.description, start: a.startTime / 1000, label: a.label,
+          isBusy: a.status === 'running' || a.status === 'waiting' || a.status === 'pending',
+          isReviewer: /review/i.test(`${a.type} ${a.description}`),
+        }))
+        failures = 0
+        isIdle = found.request?.state !== 'busy' && !agents.some(a => a.isBusy) && ![...(found.job?.workers ?? []), ...(found.small?.workers ?? [])].some(w => w.state === 'busy')
+        await update($, view, () => ({ job: found.job, small: found.small, request: found.request, history: found.history, agents, now: found.now, error: '' }))
       } catch (error) {
-        await update($, view, old => ({ ...old, error: String(error) }))
+        failures += 1
+        // Nothing to write to when the session is closing.
+        await update($, view, old => ({ ...old, error: failures >= GIVE_UP ? `${String(error)}. Stopped, type /progress to try again.` : String(error) })).catch(() => undefined)
       } finally {
+        isFirst = false
         isReading = false
       }
     }
@@ -58,27 +109,75 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('tool.call', { tool: 'Skill' }, ($, e, next) => {
+    if (e.skill.startsWith('vanzyl-engineering')) isWanted = true
+    return next(e)
+  })
+
   on('command.run', { command: 'progress' }, async $ => {
     isOpen = true
+    isWanted = true
+    failures = 0
     await $.ui.open({ id: PANE, title: 'Job progress' })
     return { text: 'Job progress panel opened.' }
   })
 
+  // The rules reach the model with every request, not only when a skill happens to be read.
+  on('prompt.submit', ($, e, next) => {
+    isIdle = false
+    return isWanted && e.command === undefined ? next({ ...e, context: [...(e.context ?? []), REMINDER] }) : next(e)
+  })
+
+  // Bigger work cannot end without a reviewer. Asked once per request, so it can never loop.
+  // Switched off with the line "reviewer hold: off" in .engineering/user-preferences.md.
+  on('classic.Stop', async ($, e, next) => {
+    const beneath = await next(e)
+    if (!isWanted || e.stop_hook_active || e.agent_id !== undefined || beneath.block !== undefined) return beneath
+    if (/reviewer hold:\s*off/i.test(await $.fs.read(`${await $.session.root()}/.engineering/user-preferences.md`).catch(() => ''))) return beneath
+    const { request } = await snapshot($)
+    if (request === null || !isBig(request) || request.reviewer || warned === request.start) return beneath
+    warned = request.start
+    return { ...beneath, block: 'No reviewer was used for this request, and the user wants one the whole time. Start vanzyl-engineering:engineering-reviewer on what was done, fix what it finds, then finish. Skip it only if the user said so; then tell them it was not reviewed.' }
+  }).catch(($, e, next) => next(e))
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const { job, error } = await read($, view)
-    if (job === null) return <Text dimColor>{error === '' ? 'No job is running.' : `No progress to show: ${error}`}</Text>
+    const { job, small, request, history, agents, now, error } = await read($, view)
     const shown = await read($, tab)
     const isMore = await read($, more)
+    const unfolded = await read($, picked)
 
-    const busy = job.workers.filter(w => w.state === 'busy')
-    const next = job.workers.filter(w => w.state === 'open')
-    const finished = job.workers.filter(w => w.state === 'done' || w.state === 'stopped').reverse()
-    const findings = [...job.review].reverse()
+    const isWorking = request !== null && request.state === 'busy'
+    const since = request?.start ?? 0
+    const recorded = [...(small?.workers ?? []), ...(job?.workers ?? [])]
+    const live = agents.filter(a => a.isBusy)
+    // An agent that writes its count is recorded too: one line for both.
+    const busyAgents: Worker[] = [
+      ...live.map((a): Worker => ({ kind: 'agent', state: 'busy', start: a.start, step: same(a.label, a.name) ? '' : a.label.slice(0, 140), ...recorded.find(w => same(w.name, a.name)), name: a.name })),
+      ...recorded.filter(w => w.kind !== 'solver' && w.state === 'busy' && !agents.some(a => same(a.name, w.name))),
+    ]
+    const solvers = recorded.filter(w => w.kind === 'solver' && w.state === 'busy')
+    const finished = [
+      ...agents.filter(a => !a.isBusy && a.start >= since).map(a => ({ name: a.name, note: 'done' })),
+      ...recorded.filter(w => (w.state === 'done' || w.state === 'stopped') && (w.start ?? 0) >= since && !agents.some(a => same(a.name, w.name)))
+        .map(w => ({ name: w.name, note: w.state === 'stopped' ? 'stopped' : w.start !== undefined && w.end !== undefined ? time(w.end - w.start) : 'done' })),
+    ]
+    const all = [...(small?.review ?? []), ...(job?.review ?? [])].reverse()
+    const findings = all.filter(f => (f.time ?? 0) >= since)
+    const earlier = all.filter(f => (f.time ?? 0) < since)
     const open = findings.filter(f => f.state === 'open')
     const solved = findings.filter(f => f.state !== 'open')
-    const at = job.stages.findIndex(s => s.state === 'busy' || s.state === 'wait')
-    const isDone = job.stages.every(s => s.state === 'done')
+    const stages = job?.stages ?? []
+    const at = stages.findIndex(s => s.state === 'busy' || s.state === 'wait')
+    const steps = request?.steps ?? []
+    const doneSteps = steps.filter(s => s.state === 'completed').length
+    const step = steps.find(s => s.state === 'in_progress')
+    const isReviewing = live.some(a => a.isReviewer)
+    const isUnreviewed = request !== null && isBig(request) && !request.reviewer && !isReviewing
+    // What was recorded before this request is about older work.
+    const spoken = [small, job].filter((j): j is Job => j !== null && j.updated >= since).sort((x, y) => y.updated - x.updated)
+    const say = spoken.find(j => j.say !== undefined && j.say !== '')?.say
+    const ask = spoken.find(j => j.ask !== undefined && j.ask !== '')?.ask
 
     // One bar for everything: a filled part and the rest, no frame.
     const bar = (share: number, color: 'suggestion' | 'success') => {
@@ -101,7 +200,7 @@ export const register: Register = on => {
       </Box>
     )
     const worker = (w: Worker) => {
-      const spent = w.start === undefined ? 0 : job.now_time - w.start
+      const spent = w.start === undefined ? 0 : now - w.start
       const share = w.total !== undefined && w.total > 0 && w.done !== undefined ? w.done / w.total : undefined
       // A time to go only once there is enough behind it to count on.
       const left = share !== undefined && share >= 0.05 && share < 1 && spent > 30 ? `, about ${time((spent * (1 - share)) / share)} to go` : ''
@@ -142,49 +241,86 @@ export const register: Register = on => {
       )
     }
 
+    const mark = (s: Step) => (
+      <Box flexDirection="row" justifyContent="space-between" gap={2}>
+        <Text weight={s.state === 'in_progress' ? 'bold' : 'regular'} dimColor={s.state === 'pending'}>{s.name}</Text>
+        {s.state !== 'pending' && <Text size="footnote" weight="semibold" color={s.state === 'completed' ? 'success' : 'suggestion'}>{s.state === 'completed' ? 'Done' : 'Now'}</Text>}
+      </Box>
+    )
+    const past = (r: Request) => {
+      const isUnfolded = unfolded === r.start
+      const all = r.steps.length
+      const done = r.steps.filter(s => s.state === 'completed').length
+      return (
+        <Box flexDirection="column" gap={0.4}>
+          <Text weight="semibold">{r.title === '' ? r.asked.slice(0, 120) : r.title}</Text>
+          <Box flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
+            <Text size="footnote" dimColor tabular>{clock(r.start)}, {time(r.spent)}{all > 0 ? `, ${done} of ${all} steps` : ''}{r.state === 'stopped' ? ', stopped' : ''}</Text>
+            {all > 0 && <Button key={`past-${r.start}`} dimColor onPress={() => update($, picked, old => (old === r.start ? 0 : r.start))}>{isUnfolded ? 'Hide' : 'Steps'}</Button>}
+          </Box>
+          {isUnfolded && (
+            <Box flexDirection="column" gap={0.5} paddingLeft={1}>
+              <Text size="footnote" dimColor>You asked: {r.asked}</Text>
+              {r.steps.map(s => (
+                <Box flexDirection="row" justifyContent="space-between" gap={2}>
+                  <Text size="footnote">{s.name}</Text>
+                  <Text size="footnote" color={s.state === 'completed' ? 'success' : 'warning'}>{s.state === 'completed' ? 'Done' : 'Not finished'}</Text>
+                </Box>
+              ))}
+              <Text size="footnote" dimColor>{r.reviewer ? 'Checked by the reviewer.' : 'No reviewer was used.'}</Text>
+            </Box>
+          )}
+        </Box>
+      )
+    }
+    const seen = history.slice(0, isMore ? undefined : 12)
+    const days = [...new Set(seen.map(r => day(r.start)))]
+
     return (
       <Box flexDirection="column" gap={1.4}>
         <Box flexDirection="column" gap={0.6}>
-          <Text size="footnote" dimColor>{job.title}</Text>
-          <Text size="title" weight="bold">{isDone ? 'All stages done' : at < 0 ? 'Between stages' : job.stages[at]?.name}</Text>
-          <Box flexDirection="row" gap={0.4} width="100%">
-            {job.stages.map(s => (
-              <Box flexGrow={1} height={0.7} backgroundColor={s.state === 'done' ? 'success' : s.state === 'busy' ? 'suggestion' : s.state === 'wait' ? 'warning' : 'promptBorder'} />
-            ))}
-          </Box>
-          <Text size="footnote" dimColor tabular>{job.stages.filter(s => s.state === 'done').length} of {job.stages.length} stages done</Text>
+          <Text size="footnote" dimColor>{request === null ? 'Ready' : request.title === '' ? request.asked.slice(0, 120) : request.title}</Text>
+          <Text size="title" weight="bold">{isWorking ? step?.name ?? 'Working on it' : request === null ? 'Nothing asked yet' : 'Finished, your turn'}</Text>
+          {steps.length > 0 && (
+            <Box flexDirection="row" gap={0.4} width="100%">
+              {steps.map(s => <Box flexGrow={1} height={0.7} backgroundColor={s.state === 'completed' ? 'success' : s.state === 'in_progress' ? 'suggestion' : 'promptBorder'} />)}
+            </Box>
+          )}
+          {request !== null && <Text size="footnote" dimColor tabular>{steps.length > 0 ? `${doneSteps} of ${steps.length} steps done, ` : ''}{time(request.spent)} of work</Text>}
         </Box>
 
-        {job.ask !== undefined && job.ask !== '' && (
+        {ask !== undefined && (
           <Box flexDirection="column" borderStyle="round" borderColor="warning" paddingX={1} paddingY={0.5}>
             <Text weight="semibold" color="warning">Waiting for you</Text>
-            <Text>{job.ask}</Text>
+            <Text>{ask}</Text>
           </Box>
         )}
+        {isUnreviewed && <Text color="warning">No reviewer yet on this request.</Text>}
         {error !== '' && <Text color="error">Not live at the moment: {error}</Text>}
 
-        <Box flexDirection="row" gap={1}>
-          {pick('now', `Now (${busy.length})`)}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {pick('now', 'Now')}
           {pick('review', open.length === 0 ? 'Reviewer' : `Reviewer (${open.length} open)`)}
-          {pick('stages', 'Stages')}
+          {stages.length > 0 && pick('stages', 'Job')}
+          {pick('history', 'History')}
         </Box>
 
         {shown === 'now' && (
           <Box flexDirection="column" gap={1.4}>
-            {job.say !== undefined && job.say !== '' && <Text>{job.say}</Text>}
-            {busy.length === 0 && <Text dimColor>No agent or calculation is running.</Text>}
-            {busy.some(w => w.kind !== 'solver') && <Text size="heading" weight="semibold">{count(busy.filter(w => w.kind !== 'solver').length, 'agent')} busy</Text>}
-            {busy.filter(w => w.kind !== 'solver').map(worker)}
-            {busy.some(w => w.kind === 'solver') && <Text size="heading" weight="semibold">{count(busy.filter(w => w.kind === 'solver').length, 'calculation')} busy</Text>}
-            {busy.filter(w => w.kind === 'solver').map(worker)}
-            {next.length > 0 && <Text dimColor>Next: {next.map(w => w.name).join('; ')}</Text>}
+            {steps.length > 0 && <Box flexDirection="column" gap={0.6}>{steps.map(mark)}</Box>}
+            {say !== undefined && <Text>{say}</Text>}
+            {busyAgents.length + solvers.length === 0 && <Text dimColor>No agent or calculation is running.</Text>}
+            {busyAgents.length > 0 && <Text size="heading" weight="semibold">{count(busyAgents.length, 'agent')} busy</Text>}
+            {busyAgents.map(worker)}
+            {solvers.length > 0 && <Text size="heading" weight="semibold">{count(solvers.length, 'calculation')} busy</Text>}
+            {solvers.map(worker)}
             {finished.length > 0 && expand(finished.length, 'finished')}
             {isMore && (
               <Box flexDirection="column" gap={0.5}>
                 {finished.map(w => (
                   <Box flexDirection="row" justifyContent="space-between" gap={2}>
                     <Text dimColor>{w.name}</Text>
-                    <Text size="footnote" dimColor tabular>{w.state === 'stopped' ? 'stopped' : w.start !== undefined && w.end !== undefined ? time(w.end - w.start) : 'done'}</Text>
+                    <Text size="footnote" dimColor tabular>{w.note}</Text>
                   </Box>
                 ))}
               </Box>
@@ -194,14 +330,37 @@ export const register: Register = on => {
 
         {shown === 'review' && (
           <Box flexDirection="column" gap={1.2}>
-            <Text dimColor>{findings.length === 0 ? 'The reviewer has not reported yet.' : `${findings.length} noticed, ${solved.length} corrected, ${open.length} still open`}</Text>
+            <Text weight="semibold" color={isReviewing ? 'suggestion' : isUnreviewed ? 'warning' : 'success'}>
+              {isReviewing ? 'The reviewer is checking now' : isUnreviewed ? 'No reviewer yet on this request' : request?.reviewer ? 'The reviewer has looked at this request' : 'Small request, no reviewer needed'}
+            </Text>
+            <Text dimColor>{findings.length === 0 ? 'Nothing recorded for this request yet.' : `This request: ${findings.length} noticed, ${solved.length} corrected, ${open.length} still open`}</Text>
             {open.map(finding)}
             {solved.slice(0, isMore ? undefined : 3).map(finding)}
-            {solved.length > 3 && expand(solved.length - 3, 'older')}
+            {solved.length > 3 && expand(solved.length - 3, 'more')}
+            {earlier.length > 0 && <Text size="heading" weight="semibold">Earlier work: {earlier.length} noticed, {earlier.filter(f => f.state === 'open').length} still open</Text>}
+            {earlier.slice(0, 5).map(finding)}
           </Box>
         )}
 
-        {shown === 'stages' && <Box flexDirection="column" gap={0.8}>{job.stages.map(stage)}</Box>}
+        {shown === 'stages' && (
+          <Box flexDirection="column" gap={0.8}>
+            <Text dimColor>{job?.title}: {stages.filter(s => s.state === 'done').length} of {stages.length} stages done</Text>
+            {stages.map(stage)}
+          </Box>
+        )}
+
+        {shown === 'history' && (
+          <Box flexDirection="column" gap={1.4}>
+            {history.length === 0 && <Text dimColor>No earlier work in this folder.</Text>}
+            {days.map(d => (
+              <Box flexDirection="column" gap={1}>
+                <Text size="heading" weight="semibold">{d}</Text>
+                {seen.filter(r => day(r.start) === d).map(past)}
+              </Box>
+            ))}
+            {history.length > 12 && expand(history.length - 12, 'older')}
+          </Box>
+        )}
       </Box>
     )
   })
