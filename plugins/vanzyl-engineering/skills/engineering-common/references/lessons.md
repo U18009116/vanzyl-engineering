@@ -125,3 +125,5 @@ Only what holds for FEA and CFD alike. A lesson about one of them goes in that s
 - [common] 2026-12-26 A search of the whole disk for one program ran into the time limit -> ask `where` or look in the usual folders.
 - [common] 2026-12-26 An animation from real results (PyVista pictures, ffmpeg) rendered in four parallel parts took 45 s; ffmpeg 9 needs `-fps_mode passthrough` in place of `-vsync`.
 - [common] 2026-12-22 A very long heredoc in the shell tool hung and the file was never written -> write long scripts with the file tool.
+- [common] 2026-12-26 A block on starting solvers looked at the command text only; replayed on the saved chats it caught 1 real start and missed 37, because jobs start the solver inside a script, and it even refused the command that records the user's permission -> test a guard on real past commands, wanted and unwanted, before calling it a block, and always test its way out.
+- [common] 2026-12-26 A repair of one example broke another that imports it -> search who imports or calls a file before changing it, and run those too.

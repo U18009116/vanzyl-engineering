@@ -3,7 +3,7 @@ progress.py ROOT snapshot SESSION uses it. First read of old chats takes seconds
 The cache is ~/.claude/vanzyl-progress/ on this PC; it can be deleted at any time."""
 import os,re,json,glob
 from datetime import datetime
-KEEP=200; VERSION=3                                # raise VERSION when the record changes: old caches are then read again
+KEEP=200; VERSION=4                                # raise VERSION when the record changes: it is in the cache's name, so two versions of the plugin can run side by side
 def when(s):
     try: return datetime.fromisoformat(s.replace('Z','+00:00')).timestamp()
     except (AttributeError,ValueError): return None
@@ -51,6 +51,9 @@ def line(c,d):
         if any(b.get('tool_use_id') in c['asked'] for b in (d.get('message') or {}).get('content') or [] if isinstance(b,dict)): c['reviewers'].append(u['agentId'])
         return
     k,t=d.get('type'),when(d.get('timestamp'))
+    if k=='user' and d.get('isMeta'):                           # which version of the common rules this chat has read last
+        m=re.match(r'(?:\(Re-invocation[^\n]*\n)?Base directory for this skill: (.+?)[\\/]skills[\\/]engineering-common\s',text(d.get('message')))
+        if m: c['rules']=m[1]
     if k=='user':
         w=text(d.get('message'))
         if w.startswith('[Request interrupted') and rs: rs[-1].update(state='stopped'); return
@@ -84,7 +87,7 @@ def line(c,d):
                 if v['state']=='in_progress': v['state']='completed'
         elif m.get('stop_reason'): r['state']='busy'
 def chat(path,cache):
-    new=lambda: dict(at=0,rs=[],asked=[],reviewers=[],v=VERSION); c=new(); f=os.path.join(cache,os.path.basename(path)[:-6]+'.json')
+    new=lambda: dict(at=0,rs=[],asked=[],reviewers=[],v=VERSION); c=new(); f=os.path.join(cache,os.path.basename(path)[:-6]+f'.v{VERSION}.json')
     try: c=json.load(open(f,encoding='utf-8'))
     except (OSError,ValueError): pass
     n=os.path.getsize(path)
@@ -103,6 +106,13 @@ def chat(path,cache):
     try: os.replace(t,f)
     except OSError: os.remove(t)
     return c['rs']
+def stale(session):
+    """True when this chat still works with the rules of an older version of the installed plugin."""
+    home=os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'),'.claude')
+    try: old=json.load(open(os.path.join(home,'vanzyl-progress',session+f'.v{VERSION}.json'),encoding='utf-8')).get('rules')
+    except (OSError,ValueError): return False
+    mine=os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(__file__),*['..']*4))); old=old and os.path.normcase(os.path.abspath(old))
+    return bool(old) and old!=mine and os.path.dirname(old)==os.path.dirname(mine)       # another version folder of the same plugin
 def requests(root,session,everything=True):
     """(the request of this chat, earlier requests of every chat of this folder, newest first, did this chat use the plugin)"""
     home=os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'),'.claude')

@@ -11,7 +11,7 @@ const job = {
     { name: 'Standing reviewer', kind: 'agent', state: 'busy', start: 880, done: 3, total: 6, step: 'checking contacts' },
     { name: 'Coarse mesh', kind: 'solver', state: 'busy', start: 940, done: 4, total: 20 },
   ],
-  review: [{ id: '1', sev: 'MAJOR', what: 'Load too low', fix: 'Seal line corrected', state: 'fixed', time: 900 }, { id: '0', sev: 'MINOR', what: 'Old remark', state: 'closed', time: 100 }],
+  review: [{ id: '1', sev: 'MAJOR', what: 'Load too low', fix: 'Seal line corrected', state: 'fixed', time: 900 }, { id: '0', sev: 'MINOR', what: 'Old remark', state: 'closed', time: 100 }, { id: '2', sev: 'MAJOR', what: 'Thin plate', fix: 'leave it', state: 'accepted', time: 901 }],
 }
 const steps = [{ name: 'Read drawings', state: 'completed' }, { name: 'Run the model', state: 'in_progress' }, { name: 'Write it up', state: 'pending' }]
 const request = { asked: 'check my gate', title: 'Check the gate', start: 800, end: 1000, spent: 200, state: 'busy', steps, reviewer: true, calls: 9, also: [] }
@@ -27,7 +27,7 @@ const seed = (view: unknown, tab: string, picked = 0) => (_: unknown, e: { key?:
 }
 const VIEWS = {
   now: [/Check the gate/, /Run the model/, /1 of 3 steps done, 3 min of work/, /1 agent busy/, /1 calculation busy/, /^50%$/, /3 of 6, 2 min so far, about 2 min to go/, /checking contacts/],
-  review: [/reviewer is checking now/, /1 noticed, 1 corrected, 0 still open/, /Load too low/, /Seal line corrected/, /Earlier work: 1 noticed/, /Old remark/],
+  review: [/reviewer is checking now/, /2 noticed, 1 corrected, 1 accepted by you, 0 still open/, /^Accepted by you$/, /Load too low/, /Seal line corrected/, /Earlier work: 1 noticed/, /Old remark/],
   stages: [/1 of 2 stages done/, /0. Intake/, /1. Simple FEA/],
   history: [/Draw the box/, /1 of 3 steps/, /You asked: draw a box/, /No reviewer was used/, /is it pushed/],
 }
@@ -66,7 +66,7 @@ test('a press on Reviewer opens that view', async ($, on) => {
 })
 
 // The engine around the plugin: a folder with or without .engineering, and what the reader of the chat answers.
-const engine = (on: (...a: never[]) => unknown, isFolder: boolean, asked: unknown, preferences = '') => {
+const engine = (on: (...a: never[]) => unknown, isFolder: boolean, asked: unknown, preferences = '', extra: Record<string, unknown> = {}, agents: unknown[] = []) => {
   const opened: string[] = []
   const o = on as unknown as (event: string, hook: (_: unknown, e: Record<string, unknown>) => unknown) => void
   o('command.register', () => ({ value: { command: 'progress' } }))
@@ -74,8 +74,10 @@ const engine = (on: (...a: never[]) => unknown, isFolder: boolean, asked: unknow
   o('session.id', () => ({ value: 'abc' }))
   o('fs.exists', () => ({ value: isFolder }))
   o('fs.read', () => ({ value: preferences }))
-  o('agent.list', () => ({ value: [] }))
-  o('process.run', () => ({ value: { exitCode: 0, stdout: JSON.stringify({ job: null, small: null, request: asked, history: [], used: false, now: 1000 }), stderr: '' } }))
+  o('agent.list', () => ({ value: agents }))
+  o('process.run', (_, e) => ({ value: { exitCode: 0, stdout: JSON.stringify((e.argv as string[] ?? e.command as string[] ?? []).includes('gate') ? { deny: extra.deny ?? '' } : { job: null, small: null, request: asked, history: [], used: false, now: 1000, recorded: 900, ...extra }), stderr: '' } }))
+  o('tool.call', () => ({ result: {} }))
+  o('clock.every', () => ({ value: { cancel: () => undefined } }))
   o('ui.open', (_, e) => { opened.push(String(e.id)); return { value: { isPlaced: true } } })
   o('session.start', (_, e) => ({ cwd: e.cwd }))
   o('prompt.submit', (_, e) => e)
@@ -84,7 +86,7 @@ const engine = (on: (...a: never[]) => unknown, isFolder: boolean, asked: unknow
 }
 const start = { cwd: '/work', surface: 'desktop', isInteractive: true } as const
 const stop = { hook_event_name: 'Stop', stop_hook_active: false, session_id: 'abc', transcript_path: '', cwd: '/work' }
-const settle = () => new Promise<void>(done => { let n = 0; const go = () => (n++ < 50 ? void Promise.resolve().then(go) : done()); go() })
+const settle = () => new Promise<void>(done => { let n = 0; const go = () => (n++ < 400 ? void Promise.resolve().then(go) : done()); go() })
 
 test('it opens by itself in an engineering folder and carries the rules with each request', async ($, on) => {
   const opened = engine(on as never, true, null)
@@ -124,4 +126,53 @@ test('the hold stays away when the preferences say so', async ($, on) => {
   await $.session.start(start)
   await settle()
   expect((await ($ as unknown as { classic: { Stop: (e: unknown) => Promise<{ block?: string }> } }).classic.Stop(stop)).block).toBe(undefined)
+})
+
+const NASTRAN = 'mcp__plugin_vanzyl-engineering_inventor-nastran__run_analysis'
+for (const [name, call] of [['Bash', { tool: 'Bash', command: 'ccx_static job' }], ['PowerShell', { tool: 'PowerShell', command: 'ccx_static job' }], ['Inventor Nastran', { tool: NASTRAN }]] as const)
+  test(`a simulation through ${name} is refused while the gate is closed, and only then`, async ($, on) => {
+    const extra: Record<string, unknown> = { deny: 'No simulation yet' }
+    engine(on as never, true, null, '', extra)
+    const run = $.tool.call as unknown as (e: unknown) => Promise<{ deny?: string }>
+    expect((await run(call)).deny).toBe('No simulation yet')
+    extra.deny = ''
+    expect((await run(call)).deny).toBe(undefined)
+  })
+test('the gate stays open in other folders', async ($, on) => {
+  engine(on as never, false, null, '', { deny: 'No' })
+  expect((await ($.tool.call as unknown as (e: unknown) => Promise<{ deny?: string }>)({ tool: 'Bash', command: 'ccx_static job' })).deny).toBe(undefined)
+})
+test('the switch "simulation gate: off" works', async ($, on) => {
+  engine(on as never, true, null, '- simulation gate: off', { deny: 'No' })
+  expect((await ($.tool.call as unknown as (e: unknown) => Promise<{ deny?: string }>)({ tool: 'Bash', command: 'ccx_static job' })).deny).toBe(undefined)
+})
+
+test('the rules of the busy stage and the reload advice go with each request', async ($, on) => {
+  engine(on as never, true, null, '', { stage: { n: 5, name: 'Realistic FEA', rules: ['Force balance.'] }, stale: true })
+  await $.session.start(start)
+  await settle()
+  const sent = (await $.prompt.submit({ text: 'go on', wait: false } as never)) as { context?: string[] }
+  expect(sent.context?.some(c => /stage 5 \(Realistic FEA\).*Force balance/.test(c))).toBe(true)
+  expect(sent.context?.some(c => /plugin was updated/.test(c))).toBe(true)
+})
+
+const held = { ...request, state: 'done', reviewer: true }
+for (const [name, extra, agentsNow, isHeld] of [
+  ['with an open serious finding is held once', { open: ['3: load too low'] }, [], true],
+  ['with unrecorded findings is held once', { recorded: 0 }, [], true],
+  ['with everything closed may end', {}, [], false],
+  ['while an agent still works may pause', { open: ['3: load too low'] }, [{ id: 'a', type: 'x', description: 'Reader', status: 'running', startTime: 1 }], false],
+] as const)
+  test(`work ${name}`, async ($, on) => {
+    engine(on as never, true, held, '', extra, agentsNow as never)
+    await $.session.start(start)
+    await settle()
+    const call = ($ as unknown as { classic: { Stop: (e: unknown) => Promise<{ block?: string }> } }).classic.Stop
+    expect((await call(stop)).block !== undefined).toBe(isHeld)
+    expect((await call(stop)).block).toBe(undefined)
+  })
+
+test('a command that cannot start a solver is not even looked at', async ($, on) => {
+  engine(on as never, true, null, '', { deny: 'No' })
+  expect((await ($.tool.call as unknown as (e: unknown) => Promise<{ deny?: string }>)({ tool: 'Bash', command: 'ls -la' })).deny).toBe(undefined)
 })

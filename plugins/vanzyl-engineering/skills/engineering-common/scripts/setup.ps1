@@ -12,7 +12,7 @@ function Say($ok, $what, $hint) { if ($ok) { "OK       $what" } else { $script:m
 function Ask($q) { if (-not $Install) { return $false }; if ($Yes) { return $true }; return ((Read-Host "$q [Y/N]") -match '^[Yy]') }
 function Need-Py($title, $need) {
     $todo = @()
-    foreach ($k in $need.Keys) { py -c "import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('$($need[$k])') else 1)"; if ($LASTEXITCODE) { $todo += $k } }
+    foreach ($k in $need.Keys) { py -c "import importlib.util,sys;sys.exit(0 if importlib.util.find_spec('$(($need[$k] -split '\.')[0])') and importlib.util.find_spec('$($need[$k])') else 1)" 2>$null; if ($LASTEXITCODE) { $todo += $k } }
     Say ($todo.Count -eq 0) $title ("pip install " + ($todo -join ' '))
     if ($todo.Count -and (Ask "Install from pypi.org: $($todo -join ', ')?")) { py -m pip install --user @todo; if ($LASTEXITCODE -eq 0) { $script:miss-- } }
 }
@@ -33,8 +33,13 @@ Say ($null -ne $py) 'Python (py launcher)' 'install Python 3.12 or newer from py
 if ($null -eq $py) { return }
 
 # 2 Common Python packages (from pypi.org) and Word
-Need-Py 'common Python packages' ([ordered]@{ 'numpy' = 'numpy'; 'matplotlib' = 'matplotlib'; 'python-docx' = 'docx'; 'Pillow' = 'PIL'; 'pypdfium2' = 'pypdfium2' })
+Need-Py 'common Python packages' ([ordered]@{ 'numpy' = 'numpy'; 'matplotlib' = 'matplotlib'; 'python-docx' = 'docx'; 'Pillow' = 'PIL'; 'pypdfium2' = 'pypdfium2'; 'mcp>=2' = 'mcp.server.mcpserver' })
 Say ([bool](Get-Item 'HKLM:\SOFTWARE\Classes\Word.Application' -ErrorAction SilentlyContinue)) 'Microsoft Word' 'reports can still be built, but contents and references must be updated by hand'
+
+# OrcaSlicer: only for 3D printing (the slicer link of the plugin)
+$orca = @($env:ORCA_EXE, "$env:ProgramFiles\OrcaSlicer\orca-slicer.exe", "$env:LOCALAPPDATA\Programs\OrcaSlicer\orca-slicer.exe", 'C:\Tools\OrcaSlicer\orca-slicer.exe') | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $orca) { $orca = Get-ChildItem 'C:\Tools' -Recurse -Depth 3 -Filter orca-slicer.exe -ErrorAction SilentlyContinue | Select-Object -First 1 }
+if ($orca) { 'OK       OrcaSlicer (3D printing)' } else { 'INFO     OrcaSlicer not found: only needed for 3D-printed parts (free, github.com/SoftFever/OrcaSlicer)' }
 
 # 3 Disciplines
 foreach ($d in 'fea', 'cfd') {

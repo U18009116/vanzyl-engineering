@@ -19,6 +19,8 @@ Slices STL files for any 3D printer without opening a slicer window. It reports 
 | `SLICER_PROFILES` | extra profile folders, separated by `;` |
 | `SLICER_MACHINE`, `SLICER_PROCESS`, `SLICER_FILAMENT` | default profile names, for example `Bambu Lab P1S 0.4 nozzle`, `0.20mm Standard @BBL X1C`, `Bambu PETG Basic @BBL X1C` |
 
+A Bambu PETG profile can stop with "Cool Plate does not support filament 1": give `overrides={"curr_bed_type": "Textured PEI Plate"}` (the plate you really use).
+
 Without defaults, Claude asks for your printer once, looks up the exact names with `list_profiles`, and keeps them in your `.engineering/user-preferences.md`.
 
 ## Tools

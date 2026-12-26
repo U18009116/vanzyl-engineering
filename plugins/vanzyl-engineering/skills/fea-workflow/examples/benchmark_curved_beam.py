@@ -1,8 +1,10 @@
-"""Benchmark: does this gmsh + CalculiX chain reproduce Shigley on a true curved beam?
+"""Benchmark: does this gmsh + CalculiX chain reproduce the exact answer on a true curved beam?
 
 Rectangular section r = 20..60, t = 16 (the report's equations 2.7 to 2.12). Arc 0..80 deg with a symmetry plane
 at 0 deg, pulled through the centre of curvature by a rigid end, so the 0 deg section carries F and F*rc,
 exactly the load case of the hand calculation.
+Judge by the exact elasticity solution (Timoshenko and Goodier, curved bar bent by a force at the end, plane stress).
+Shigley's curved-beam formula is an approximation: here it is about 5 to 6 % off, that is not an error of the FEA.
 Usage: py benchmark_curved_beam.py --ccx <ccx.exe> --work <dir>
 """
 import argparse
@@ -18,6 +20,16 @@ import contact_common as gc
 F, RI, RO, T = 12557.0, 20.0, 60.0, 16.0
 E, NU = 190000.0, 0.3
 ARC = 80.0
+
+
+def exact():
+    """Hoop stress at the inner and outer edge of the 0 deg section: Airy function f(r) cos(theta),
+    f = A r^3 + B/r + D r ln r, with free edges and the section force F."""
+    a2, b2 = RI ** 2, RO ** 2
+    # free edges: 2 A r - 2 B / r^3 + D / r = 0 at both radii; force: integral of hoop stress = F / T
+    k = np.array([[2 * r, -2 / r ** 3, 1 / r] for r in (RI, RO)] + [[3 * (b2 - a2), -(1 / b2 - 1 / a2), math.log(RO / RI)]])
+    A, B, D = np.linalg.solve(k, [0.0, 0.0, F / T])
+    return [6 * A * r + 2 * B / r ** 3 + D / r for r in (RI, RO)]
 
 
 def run(h, a, level):
@@ -95,13 +107,19 @@ def main():
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)
     hand = gc.shigley(F, RI, RO, T)
+    ei, eo = (abs(v) for v in exact())
+    print(f"Exact:   inner {ei:.1f} MPa, outer {eo:.1f} MPa (judge by this)")
     print(f"Shigley: inner {hand['inner']:.1f} MPa, outer {hand['outer']:.1f} MPa, rn = {RI + 0 + hand['rn'] - RI:.2f} mm")
+    r = None
     for level, h in enumerate((4.0, 2.5, 1.5)):
         r = run(h, a, level)
-        print(f"h {r['h']}: {r['nodes']} nodes; inner {r['inner']:.1f} ({100 * (r['inner'] / hand['inner'] - 1):+.1f} %), "
-              f"outer {r['outer']:.1f} ({100 * (r['outer'] / hand['outer'] - 1):+.1f} %), rn {r['rn']:.2f}; "
+        print(f"h {r['h']}: {r['nodes']} nodes; inner {r['inner']:.1f} ({100 * (abs(r['inner']) / ei - 1):+.1f} % of exact), "
+              f"outer {r['outer']:.1f} ({100 * (abs(r['outer']) / eo - 1):+.1f} % of exact), rn {r['rn']:.2f}; "
               f"section force {r['force']:.0f} N, straight-equivalent moment {r['moment']:.0f} N.mm", flush=True)
     gmsh.finalize()
+    if abs(abs(r["inner"]) / ei - 1) > 0.02 or abs(abs(r["outer"]) / eo - 1) > 0.02:
+        raise SystemExit("FAIL: the finest mesh is more than 2 % from the exact answer")
+    print("PASS: the finest mesh is within 2 % of the exact answer")
 
 
 if __name__ == "__main__":

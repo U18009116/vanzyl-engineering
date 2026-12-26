@@ -62,6 +62,7 @@ def main():
     a = p.parse_args()
     a.ccx = shutil.which(a.ccx) or os.path.abspath(a.ccx)
     os.makedirs(a.work, exist_ok=True)
+    os.makedirs(a.out, exist_ok=True)
     gmsh.initialize()
     gmsh.option.setNumber("General.Terminal", 0)
     pins, rings = build()

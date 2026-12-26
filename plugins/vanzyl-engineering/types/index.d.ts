@@ -1,4 +1,4 @@
-export type State = 'done' | 'busy' | 'wait' | 'open' | 'stopped' | 'fixed' | 'closed'
+export type State = 'done' | 'busy' | 'wait' | 'open' | 'stopped' | 'fixed' | 'closed' | 'accepted'
 export type Stage = { name: string; state: State; note?: string }
 export type Worker = { name: string; kind: string; state: State; task?: string; start?: number; end?: number; done?: number; total?: number; step?: string }
 export type Finding = { id: string; sev: string; what: string; fix?: string; state: State; time?: number }

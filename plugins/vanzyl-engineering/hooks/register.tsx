@@ -39,23 +39,43 @@ const isBig = (r: Request) => r.steps.length >= 3 || r.calls >= 15
 // Python stands under one of these names; after this many failures in a row the panel stops trying.
 const PYTHON = ['python', 'python3', 'py']
 const GIVE_UP = 5
+const RELOAD =
+  'The plugin was updated after this chat read its rules. Load the skill vanzyl-engineering:engineering-common again before going on, and the discipline skill of the job.'
 const REMINDER =
   'vanzyl-engineering plugin, standing rules for engineering folders: (1) keep the independent reviewer (agent vanzyl-engineering:engineering-reviewer) ' +
   'busy from the start of every request of three steps or more, small and non-calculation work included, continue the same one with SendMessage, and record its findings with progress.py find; ' +
   '(2) keep the step list (update_plan) true at every step, the Job progress panel on the right shows it; (3) every question to the user is a popup.'
 
-const snapshot = async ($: EngineInterface) => {
+// Only these commands are worth a look; solver.py then reads what is really started, also inside a script.
+const WORTH = /\.(py|ps1|sh|bat|cmd)\b|\bpy(thon[\d.]*)?\b|ccx|nastran|su2|foam|fluent|cfx|ansys|mapdl|epanet|solver-/i
+type Snapshot = {
+  job: Job | null; small: Job | null; request: Request | null; history: Request[]; used: boolean; now: number
+  stage?: { n: number; name: string; rules: string[] } | null; open?: string[]; recorded?: number; stale?: boolean
+}
+const progress = async ($: EngineInterface, args: string[], stdin?: string) => {
   const root = await $.session.root()
   let why = ''
   for (const python of PYTHON) {
     const ran = await $.process
-      .run([python, `${$.plugin.root}/skills/engineering-common/scripts/progress/progress.py`, root, 'snapshot', await $.session.id()], { timeoutMs: 60000 })
+      .run([python, `${$.plugin.root}/skills/engineering-common/scripts/progress/progress.py`, root, ...args], { timeoutMs: stdin === undefined ? 60000 : 15000, stdin: stdin ?? '' })
       .catch(error => ({ exitCode: 1, stdout: '', stderr: String(error) }))
-    if (ran.exitCode === 0) return JSON.parse(ran.stdout) as { job: Job | null; small: Job | null; request: Request | null; history: Request[]; used: boolean; now: number }
+    if (ran.exitCode === 0) return JSON.parse(ran.stdout) as unknown
     // The first real message counts: the other names only fail because they do not exist.
     if (why === '') why = ran.stderr.trim().split('\n').pop() ?? ''
   }
   throw new Error(why === '' ? 'no answer' : why)
+}
+const snapshot = async ($: EngineInterface) => (await progress($, ['snapshot', await $.session.id()])) as Snapshot
+const preferences = async ($: EngineInterface) => await $.fs.read(`${await $.session.root()}/.engineering/user-preferences.md`).catch(() => '')
+
+// No simulation before the questions and the hand calculation are done. Off: the line "simulation gate: off" in the preferences.
+// `command` is what a shell is asked to run; without it a simulation starts for certain.
+const refusal = async ($: EngineInterface, command?: string, shell = 'Bash') => {
+  if (command !== undefined && !WORTH.test(command)) return ''
+  if (!(await $.fs.exists(`${await $.session.root()}/.engineering`).catch(() => false))) return ''
+  if (/simulation gate:\s*off/i.test(await preferences($))) return ''
+  // The gate itself does not work: never stop the work for that.
+  return ((await progress($, ['gate', await $.session.id(), ...(command === undefined ? [] : ['check', shell])], command ?? '').catch(() => ({ deny: '' }))) as { deny: string }).deny
 }
 
 export const register: Register = on => {
@@ -65,6 +85,7 @@ export const register: Register = on => {
   let warned = 0
   let isIdle = false
   let failures = 0
+  let extra: string[] = []
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'progress', description: 'Show the live progress of the work, the reviewer and the history' })
@@ -87,6 +108,10 @@ export const register: Register = on => {
         const found = await snapshot($)
         // Another folder: only a chat that already uses this plugin gets the panel.
         if (found.used) isWanted = true
+        extra = [
+          ...(found.stale === true ? [RELOAD] : []),
+          ...(found.stage ? [`Job "${found.job?.title ?? ''}", stage ${found.stage.n} (${found.stage.name}) is busy. Its rules: ${found.stage.rules.join(' ')}`] : []),
+        ]
         const agents = (await $.agent.list().catch(() => [])).map((a): Live => ({
           name: a.description, start: a.startTime / 1000, label: a.label,
           isBusy: a.status === 'running' || a.status === 'waiting' || a.status === 'pending',
@@ -125,17 +150,41 @@ export const register: Register = on => {
   // The rules reach the model with every request, not only when a skill happens to be read.
   on('prompt.submit', ($, e, next) => {
     isIdle = false
-    return isWanted && e.command === undefined ? next({ ...e, context: [...(e.context ?? []), REMINDER] }) : next(e)
+    return isWanted && e.command === undefined ? next({ ...e, context: [...(e.context ?? []), REMINDER, ...extra] }) : next(e)
   })
 
-  // Bigger work cannot end without a reviewer. Asked once per request, so it can never loop.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const deny = await refusal($, e.command)
+    return deny === '' ? next(e) : { deny }
+  })
+  on('tool.call', { tool: 'PowerShell' }, async ($, e, next) => {
+    const deny = await refusal($, e.command, 'PowerShell')
+    return deny === '' ? next(e) : { deny }
+  })
+  on('tool.call', { tool: 'mcp__plugin_vanzyl-engineering_inventor-nastran__run_analysis' }, async ($, e, next) => {
+    const deny = await refusal($)
+    return deny === '' ? next(e) : { deny }
+  })
+
+  // Bigger work cannot end without a reviewer, or with a serious finding still open. Asked once per request, so it can never loop.
   // Switched off with the line "reviewer hold: off" in .engineering/user-preferences.md.
   on('classic.Stop', async ($, e, next) => {
     const beneath = await next(e)
     if (!isWanted || e.stop_hook_active || e.agent_id !== undefined || beneath.block !== undefined) return beneath
-    if (/reviewer hold:\s*off/i.test(await $.fs.read(`${await $.session.root()}/.engineering/user-preferences.md`).catch(() => ''))) return beneath
-    const { request } = await snapshot($)
-    if (request === null || !isBig(request) || request.reviewer || warned === request.start) return beneath
+    if (/reviewer hold:\s*off/i.test(await preferences($))) return beneath
+    const { request, open = [], recorded = 0 } = await snapshot($)
+    if (request === null || !isBig(request) || warned === request.start) return beneath
+    // Agents still work: this is a pause, not the end.
+    if ((await $.agent.list().catch(() => [])).some(a => a.status === 'running' || a.status === 'pending')) return beneath
+    if (open.length > 0) {
+      warned = request.start
+      return { ...beneath, block: `Serious findings of the reviewer are still open: ${open.join(' | ')}. Correct them and have the reviewer look again, or tell the user plainly that they are open. Then record the state with progress.py find.` }
+    }
+    if (request.reviewer && recorded < request.start) {
+      warned = request.start
+      return { ...beneath, block: 'A reviewer was used, but none of its findings was recorded for the panel. Record them with progress.py find. If it found nothing, just finish.' }
+    }
+    if (request.reviewer) return beneath
     warned = request.start
     return { ...beneath, block: 'No reviewer was used for this request, and the user wants one the whole time. Start vanzyl-engineering:engineering-reviewer on what was done, fix what it finds, then finish. Skip it only if the user said so; then tell them it was not reviewed.' }
   }).catch(($, e, next) => next(e))
@@ -167,6 +216,7 @@ export const register: Register = on => {
     const earlier = all.filter(f => (f.time ?? 0) < since)
     const open = findings.filter(f => f.state === 'open')
     const solved = findings.filter(f => f.state !== 'open')
+    const accepted = solved.filter(f => f.state === 'accepted').length
     const stages = job?.stages ?? []
     const at = stages.findIndex(s => s.state === 'busy' || s.state === 'wait')
     const steps = request?.steps ?? []
@@ -221,7 +271,7 @@ export const register: Register = on => {
     const finding = (f: Finding) => (
       <Box flexDirection="column" gap={0.2}>
         <Text>
-          <Text weight="semibold" color={f.state !== 'open' ? 'success' : f.sev === 'MINOR' ? 'warning' : 'error'}>{f.state === 'open' ? 'Open' : 'Corrected'}</Text>
+          <Text weight="semibold" color={f.state === 'accepted' ? 'warning' : f.state !== 'open' ? 'success' : f.sev === 'MINOR' ? 'warning' : 'error'}>{f.state === 'open' ? 'Open' : f.state === 'accepted' ? 'Accepted by you' : 'Corrected'}</Text>
           <Text dimColor>, {(SEVERITY[f.sev] ?? f.sev).toLowerCase()}</Text>
         </Text>
         <Text>{f.what}</Text>
@@ -333,7 +383,7 @@ export const register: Register = on => {
             <Text weight="semibold" color={isReviewing ? 'suggestion' : isUnreviewed ? 'warning' : 'success'}>
               {isReviewing ? 'The reviewer is checking now' : isUnreviewed ? 'No reviewer yet on this request' : request?.reviewer ? 'The reviewer has looked at this request' : 'Small request, no reviewer needed'}
             </Text>
-            <Text dimColor>{findings.length === 0 ? 'Nothing recorded for this request yet.' : `This request: ${findings.length} noticed, ${solved.length} corrected, ${open.length} still open`}</Text>
+            <Text dimColor>{findings.length === 0 ? 'Nothing recorded for this request yet.' : `This request: ${findings.length} noticed, ${solved.length - accepted} corrected, ${accepted > 0 ? `${accepted} accepted by you, ` : ''}${open.length} still open`}</Text>
             {open.map(finding)}
             {solved.slice(0, isMore ? undefined : 3).map(finding)}
             {solved.length > 3 && expand(solved.length - 3, 'more')}

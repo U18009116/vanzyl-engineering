@@ -3,7 +3,7 @@
 The user wants a reminder every time. At the end of every job, at every pause, and when disk space comes up: run `scripts/temp_check.ps1` (read only) and show a short table.
 
 ## Where they come from
-Solver runs in Claude's temporary folder: `%LOCALAPPDATA%\Temp\claude\<project>\<session>\scratchpad\`.
+Solver runs in Claude's temporary folder: `%LOCALAPPDATA%\Temp\claude\s\<number>\scratchpad\` (before December 2026: `...\claude\<project>\<session>\scratchpad\`).
 
 | Type | What | Keep? |
 |---|---|---|

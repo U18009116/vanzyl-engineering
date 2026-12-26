@@ -190,9 +190,12 @@ def list_edges(max_edges: int = 5000, radius_mm: float = 0.0, radius_tol_mm: flo
 
 
 @mcp.tool()
-def add_material(name: str = "S355JR", id: int = 1, E_MPa: float = 210000, nu: float = 0.3,
-                 density_kg_m3: float = 7850, yield_MPa: float = 355, tensile_MPa: float = 470) -> str:
-    """Create an isotropic material."""
+def add_material(name: str, id: int, E_MPa: float, nu: float, density_kg_m3: float, yield_MPa: float,
+                 tensile_MPa: float) -> str:
+    """Create an isotropic material. Every value must be given and have a source (certificate, standard, data sheet);
+    nothing is filled in. id: 101 or higher, lower numbers can clash with Inventor Nastran's own 'Generic'."""
+    if id < 101:
+        return "ERROR: use a material id of 101 or higher; lower numbers can clash with the program's own materials."
     n = core.num
     xml = (f'<NewMaterial Name="{name}" ID="{id}" Type="0" IdealisationIDList="" DENS="{n(density_kg_m3, "kg/m^3")}" '
            f'GE="0" REFT="[K]" EX="{n(E_MPa * 1e6, "Pa")}" GXY="[Pa]" NUXY="{n(nu)}" ALPX="[/K]" '
@@ -203,8 +206,10 @@ def add_material(name: str = "S355JR", id: int = 1, E_MPa: float = 210000, nu: f
 
 
 @mcp.tool()
-def add_solid_idealization(name: str = "Solid 1", id: int = 1, material_id: int = 1) -> str:
-    """Create a solid idealization (property) using material_id, applied to the whole model."""
+def add_solid_idealization(name: str, id: int, material_id: int) -> str:
+    """Create a solid idealization (property) using material_id, applied to the whole model. id: 101 or higher."""
+    if id < 101:
+        return "ERROR: use an idealization id of 101 or higher; lower numbers can clash with the program's own."
     # NB: the DLL spells the attribute "CoodinateSystemID" (sic); without it PSOLID gets an undefined CORDM.
     return _cmd(f'<NewIdealization Name="{name}" ID="{id}" Type="2" AddToFEModel="1" Color="11087083" '
                 f'CoodinateSystemID="0" MaterialID="{material_id}" EntitiesCount="0"/>')

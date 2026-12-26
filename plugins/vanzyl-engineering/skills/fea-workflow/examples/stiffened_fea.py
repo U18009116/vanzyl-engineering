@@ -19,6 +19,8 @@ import numpy as np
 
 import plate_pressure_fea as F
 
+if __name__ == "__main__" and (len(sys.argv) < 2 or sys.argv[1] not in ("ibeam", "ribs")):  # bolted_plate_support_fea.py imports the other shapes
+    sys.exit("usage: py stiffened_fea.py ibeam|ribs --out DIR [plate_pressure_fea options...]  (the other shapes in this file are parts only)")
 MODE = sys.argv.pop(1)
 STIFF_SIZE = 8.0  # mm, local mesh size on the stiffener surfaces (level 0), refined with the grading
 T_PLATE = 45.0

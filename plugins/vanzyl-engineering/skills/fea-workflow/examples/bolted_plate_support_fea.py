@@ -57,7 +57,6 @@ def args():
                    "(connected to the bore)")
     p.add_argument("--ep", type=float, default=0.0, help="model B: after the elastic solution also run elastic-perfectly "
                    "plastic steel with this yield stress, MPa (same gasket state and loads)")
-    p.add_argument("--nastran", action="store_true", help="also write and run the final linear system in Nastran")
     return p.parse_args()
 
 
@@ -411,44 +410,6 @@ def main():
         gas_rf = tot[2][np.array([g for g, _ in gnd_g]), 2].sum() / 1000
         print(f"  check: F0 {A.preload * 40:.1f}, sum k*uz0 {sum(c[2] for c in cl) / 1000:.1f}, "
               f"RFz bolt ground {bolt_rf:.1f}, RFz gasket ground {gas_rf:.1f}, H {H / 1000:.1f} kN", flush=True)
-
-    if A.nastran:  # same final linear system for Autodesk Nastran (cross-check + files for the user)
-        import nastran_deck as N
-        nd = os.path.join(out, "nastran")
-        os.makedirs(nd, exist_ok=True)
-        spc = [(n, "12" if d == (1, 2) else "2") for n, d in inplane]
-        if A.model == "A":
-            nm, ref = f"{A.case}_A_W{int(A.W[0])}", cases[f"A_W{int(A.W[0])}"][0]
-            N.write_nas(os.path.join(nd, nm + ".nas"), nm, node_tags, xyz, etags, conn,
-                        loads=[(split_f, A.pressure), (wash_f, A.W[0] * 1000 / a_wash)],
-                        spcs=spc + [(int(n), "3") for n in ring])
-        else:
-            nm, ref = f"{A.case}_B_total_kg{A.kg:g}", cases["B_total"][0]
-            # exact (unbinned) spring stiffnesses; the CalculiX bins differ by up to 0.5 %
-            spr = [(n, A.kg * w) for n, w in last_wts["B_tot"].items() if w > 0]
-            spr += [(n, kb_area * w) for n, w in ww.items() if w > 0]
-            N.write_nas(os.path.join(nd, nm + ".nas"), nm, node_tags, xyz, etags, conn,
-                        loads=[(wash_f, p_wash), (split_f, A.pressure)], spcs=spc, springs=spr,
-                        forces=[(n, f) for n, _, f in cl])
-        sec, st = N.run_nastran(os.path.join(nd, nm + ".nas"))
-        print(f"  Nastran {nm}: {st}, {sec:.0f} s", flush=True)
-        dn = N.read_out_disp(os.path.join(nd, nm + ".OUT"))
-        if dn:
-            ids = np.array(list(dn.keys()))
-            uzn = np.array([v[2] for v in dn.values()])
-            ok = np.isfinite(ref[ids, 2])
-            ctr_n = int(top_nodes[np.argmin(np.hypot(*coords[top_nodes, :2].T))])
-            cmp_ = {"nodes_compared": int(ok.sum()), "max_abs_diff_uz_mm": float(np.abs(uzn[ok] - ref[ids[ok], 2]).max()),
-                    "ccx_max_abs_uz": float(np.nanmax(np.abs(ref[ids[ok], 2]))),
-                    "nastran_max_abs_uz": float(np.abs(uzn).max()),
-                    "centre_wet_uz_ccx": float(ref[ctr_n, 2]), "centre_wet_uz_nastran": dn.get(ctr_n, (0, 0, np.nan))[2],
-                    "seconds": sec, "status": st, "files": os.path.join(nd, nm)}
-            print("  Nastran vs CalculiX:", cmp_, flush=True)
-            json.dump(cmp_, open(os.path.join(nd, nm + "_compare.json"), "w"), indent=1)
-        # the printed displacements are only for the check; the .OUT is large, keep the .nas/.FNO for the user
-        o = os.path.join(nd, nm + ".OUT")
-        if os.path.exists(o) and os.path.getsize(o) > 5e6:
-            os.replace(o, os.path.join(work, nm + ".OUT"))
 
     unl = F.Face(tri6(fc["bottom"])[:, :3], coords)
     lod = F.Face(tri6(fc["top"])[:, :3], coords)

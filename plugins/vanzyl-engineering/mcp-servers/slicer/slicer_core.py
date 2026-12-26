@@ -172,6 +172,8 @@ def _gcode_texts(out_dir: str) -> list[tuple[str, str]]:
     for g in glob.glob(os.path.join(out_dir, "**", "*.gcode"), recursive=True):
         with open(g, encoding="utf-8", errors="ignore") as fh:
             res.append((g, fh.read()))
+    if res:  # the .3mf holds the same G-code again
+        return res
     for z in glob.glob(os.path.join(out_dir, "**", "*.3mf"), recursive=True):
         try:
             with zipfile.ZipFile(z) as zf:
@@ -195,12 +197,12 @@ def parse_gcode(text: str) -> dict:
         m = re.search(pat, text)
         if m:
             out[key] = m.group(1).strip()
-    # extruded length per feature type (Orca writes ;TYPE:xxx before each block)
+    # extruded length per feature type (Orca and Creality write ;TYPE:xxx before each block, Bambu "; FEATURE: xxx")
     per: dict[str, float] = {}
     cur, e_last, rel = "unknown", 0.0, False
     for line in text.splitlines():
-        if line.startswith(";TYPE:"):
-            cur = line[6:].strip(); continue
+        if line.startswith((";TYPE:", "; FEATURE:")):
+            cur = line.split(":", 1)[1].strip(); continue
         if line.startswith("M83"):
             rel = True
         elif line.startswith("M82"):
@@ -219,7 +221,8 @@ def parse_gcode(text: str) -> dict:
     tot = sum(per.values()) or 1.0
     out["extrusion_by_type_mm"] = {k: round(v, 1) for k, v in sorted(per.items(), key=lambda kv: -kv[1])}
     sup = sum(v for k, v in per.items() if "upport" in k)
-    out["support_share_pct"] = round(100 * sup / tot, 2)
+    # no feature names in the file: the share is unknown, not zero
+    out["support_share_pct"] = round(100 * sup / tot, 2) if set(per) - {"unknown"} else None
     return out
 
 
@@ -255,9 +258,8 @@ def slice_models(stls: list[str], machine: str, process: str, filament: str, ove
         paths[nm] = os.path.join(work, nm + ".json")
         with open(paths[nm], "w", encoding="utf-8") as fh:
             json.dump(d, fh, indent=1)
-    out3mf = os.path.join(work, "result.3mf")
     cmd = [exe, "--slice", "0", "--load-settings", paths["machine"] + ";" + paths["process"],
-           "--load-filaments", paths["filament"], "--outputdir", work, "--export-3mf", out3mf]
+           "--load-filaments", paths["filament"], "--outputdir", work, "--export-3mf", "result.3mf"]  # a name only: OrcaSlicer puts it in outputdir, a full path fails with code -13
     if arrange:
         cmd += ["--arrange", "1"]
     cmd += list(stls)
@@ -268,13 +270,14 @@ def slice_models(stls: list[str], machine: str, process: str, filament: str, ove
     except subprocess.TimeoutExpired as ex:
         return {"ok": False, "error": f"timeout after {timeout_s} s", "cmd": cmd, "stdout": str(ex.stdout)[-2000:]}
     g = _gcode_texts(work)
-    res = {"ok": bool(g), "returncode": rc, "seconds": round(time.time() - t0, 1), "work_dir": work,
+    res = {"ok": bool(g) and rc == 0, "returncode": rc, "seconds": round(time.time() - t0, 1), "work_dir": work,
            "profiles": {"machine": machine, "process": process, "filament": filament, "overrides": overrides or {},
                         "custom_gcode_replaced": sorted(set(replaced))},
            "plates": [dict(file=fn, **parse_gcode(tx)) for fn, tx in g]}
     log = (so or "") + "\n" + (se or "")
     res["warnings"] = [ln.strip() for ln in log.splitlines()
                        if re.search(r"warn|error|floating|overhang|outside|exceed|collision|empty", ln, re.I)][:40]
-    if not g:
+    if not res["ok"]:
+        res["error"] = f"OrcaSlicer ended with code {rc}" + (", its result may be incomplete" if g else ", nothing was sliced")
         res["log_tail"] = log[-3000:]
     return res

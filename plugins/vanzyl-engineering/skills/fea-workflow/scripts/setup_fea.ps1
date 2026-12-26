@@ -1,6 +1,6 @@
 # FEA part of the check; started by engineering-common\scripts\setup.ps1 (uses its Say, Ask, $root, $Install, $Yes).
 $skill = Split-Path $PSScriptRoot
-Need-Py 'FEA Python packages' ([ordered]@{ 'gmsh' = 'gmsh'; 'scipy' = 'scipy'; 'pyvista' = 'pyvista'; 'pywin32' = 'win32com'; 'mcp' = 'mcp' })
+Need-Py 'FEA Python packages' ([ordered]@{ 'gmsh' = 'gmsh'; 'scipy' = 'scipy'; 'pyvista' = 'pyvista'; 'meshio' = 'meshio'; 'pywin32' = 'win32com' })
 # 3 CalculiX (free, GPL, from the author's site)
 $ccx = Get-ChildItem (Join-Path $root 'tools\calculix') -Recurse -Filter ccx_static.exe -ErrorAction SilentlyContinue | Select-Object -First 1
 $url = 'https://www.dhondt.de/calculix_2.23_4win.zip'

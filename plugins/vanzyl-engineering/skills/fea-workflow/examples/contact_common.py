@@ -1,6 +1,6 @@
 """Shared tools for part studies: gmsh mesh -> CalculiX -> sampling and linearisation.
 
-Units mm, N, MPa. Reuses the mesh and solver helpers of flange_fea.py.
+Units mm, N, MPa. Reuses the mesh and solver helpers of plate_pressure_fea.py.
 """
 import math
 import os
@@ -9,7 +9,7 @@ import gmsh
 import numpy as np
 from scipy.spatial import cKDTree
 
-from flange_fea import (Face, check_midside, pressure_faces, run_ccx, surface_nodes, tet10, tri_corners,
+from plate_pressure_fea import (Face, check_midside, pressure_faces, run_ccx, surface_nodes, tet10, tri_corners,
                         von_mises, write_lines)
 
 __all__ = ["Face", "Field", "bbox_surfaces", "check_midside", "faces_on", "import_step", "linearise", "mesh_model",
